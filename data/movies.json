@@ -76,7 +76,7 @@
       "status": "watched",
       "ratings": {
         "S": 7.5,
-        "L": null
+        "L": 7
       },
       "comments": {
         "S": "",
@@ -95,7 +95,7 @@
       "addedAt": "2026-11-26",
       "watchedAt": "2026-11-28",
       "droppedAt": null,
-      "updatedBy": "serchg0george",
+      "updatedBy": "panilubov-bit",
       "tmdb": {
         "id": 1327819,
         "mediaType": "movie",
