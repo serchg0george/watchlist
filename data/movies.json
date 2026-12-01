@@ -37,7 +37,7 @@
       "id": "e7ef0ce2-763b-48a4-9d38-a48b3074f2c7",
       "title": "Больница Питт",
       "type": "series",
-      "status": "planned",
+      "status": "watching",
       "ratings": {
         "S": null,
         "L": null
@@ -65,7 +65,8 @@
         "posterPath": "/qNABFhduyxg5gvzFuuSPFRh2uls.jpg",
         "runtime": null,
         "imdbId": "tt31938062"
-      }
+      },
+      "statusAt": "2026-12-01T20:45:38.121Z"
     },
     {
       "id": "fdfbc47b-5862-44cd-b1f1-75db33e6a3ed",
