@@ -108,7 +108,7 @@
       "id": "65d712b4-61aa-4f55-8d35-676192a094d2",
       "title": "Шерлок",
       "type": "series",
-      "status": "planned",
+      "status": "watching",
       "ratings": {
         "S": null,
         "L": null
@@ -138,7 +138,8 @@
         "posterPath": "/j1OzoewUK3fA7bjMX8oB1mwyG1P.jpg",
         "runtime": 90,
         "imdbId": "tt1475582"
-      }
+      },
+      "statusAt": "2026-12-04T10:32:37.084Z"
     },
     {
       "id": "f8ddc520-59bb-488f-9bd6-72c8cae3ff49",
