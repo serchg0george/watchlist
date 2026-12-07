@@ -34,10 +34,189 @@
   ],
   "items": [
     {
+      "id": "6945a16e-320c-47c7-b629-8042e0507eae",
+      "title": "Как выйти замуж за 3 дня",
+      "type": "movie",
+      "status": "watched",
+      "ratings": {
+        "S": 6,
+        "L": null
+      },
+      "comments": {
+        "S": "Неплохой фильм на 1 раз, в целом очень сильно концовка подкачала, так может было бы 7-7.5 даже. Токсичным мужикам дизлайк!",
+        "L": ""
+      },
+      "replies": [],
+      "reactions": {},
+      "genres": [
+        "мелодрама",
+        "комедия"
+      ],
+      "note": "",
+      "addedAt": "2026-12-07",
+      "watchedAt": "2026-12-07",
+      "droppedAt": null,
+      "updatedBy": "serchg0george",
+      "tmdb": {
+        "id": 25195,
+        "mediaType": "movie",
+        "originalTitle": "Leap Year",
+        "year": 2010,
+        "overview": "В англоязычных странах есть традиция — 29 февраля женщина может сделать предложение мужчине, и он не имеет права отказаться. И вот чопорная дама едет в Дублин, чтобы именно в этот день попробовать сделать предложение своему бойфренду.  Но погода меняет её планы, и чтобы осуществить задуманное, ей приходится прибегнуть к помощи ворчливого ирландца — хозяина гостиницы. Вместе с ним героиня вынуждена путешествовать через всю страну, чтобы успеть вовремя сделать предложение.",
+        "posterPath": "/3RthDLaIINU3v1f4HNHftYhtBgS.jpg",
+        "runtime": 100,
+        "imdbId": "tt1216492"
+      },
+      "statusAt": "2026-12-06T22:11:17.066Z"
+    },
+    {
+      "id": "cc0955e4-c230-4cfe-83be-8e6b12b424ec",
+      "title": "Поймай меня, если сможешь",
+      "type": "movie",
+      "status": "planned",
+      "ratings": {
+        "S": null,
+        "L": null
+      },
+      "comments": {
+        "S": "",
+        "L": ""
+      },
+      "replies": [],
+      "reactions": {},
+      "genres": [
+        "драма",
+        "криминал"
+      ],
+      "note": "",
+      "addedAt": "2026-12-07",
+      "watchedAt": null,
+      "droppedAt": null,
+      "updatedBy": "serchg0george",
+      "tmdb": {
+        "id": 640,
+        "mediaType": "movie",
+        "originalTitle": "Catch Me If You Can",
+        "year": 2002,
+        "overview": "Фрэнк Эбегнейл успел поработать врачом, адвокатом и пилотом на пассажирской авиалинии — и все это до достижения полного совершеннолетия в 21 год. Мастер в обмане и жульничестве, он также обладал искусством подделки документов, что в конечном счете принесло ему миллионы долларов, которые он получил по фальшивым чекам. Агент ФБР Карл Хэнрэтти отдал бы все, чтобы схватить Фрэнка и привлечь к ответственности за свои деяния, но Фрэнк всегда опережает его на шаг, заставляя продолжать погоню.",
+        "posterPath": "/9Izej6CiwFkptv6aTbRhersjAiT.jpg",
+        "runtime": 141,
+        "imdbId": "tt0264464"
+      }
+    },
+    {
+      "id": "aa1c81a0-b4a0-444a-b21d-cc4f9ea082be",
+      "title": "Клаус",
+      "type": "movie",
+      "status": "watched",
+      "ratings": {
+        "S": 10,
+        "L": null
+      },
+      "comments": {
+        "S": "Отличный рождественский мультик, пробуждает самые тёплые чувства во время просмотра. 10/10",
+        "L": ""
+      },
+      "replies": [],
+      "reactions": {},
+      "genres": [
+        "мультфильм",
+        "семейный",
+        "комедия"
+      ],
+      "note": "",
+      "addedAt": "2026-12-06",
+      "watchedAt": "2026-12-06",
+      "droppedAt": null,
+      "updatedBy": "serchg0george",
+      "tmdb": {
+        "id": 508965,
+        "mediaType": "movie",
+        "originalTitle": "Klaus",
+        "year": 2019,
+        "overview": "Почтальон-эгоист и нелюдимый мастер-игрушечник заводят странную дружбу, принося чистую радость в тёмный и холодный город, которому не хватает надежды.",
+        "posterPath": "/iQ4WqwaeYzL9Hiljji98AkwR8Ix.jpg",
+        "runtime": 96,
+        "imdbId": "tt4729430"
+      },
+      "statusAt": "2026-12-06T13:58:06.390Z"
+    },
+    {
+      "id": "e7ef0ce2-763b-48a4-9d38-a48b3074f2c7",
+      "title": "Больница Питт",
+      "type": "series",
+      "status": "watching",
+      "ratings": {
+        "S": null,
+        "L": null
+      },
+      "comments": {
+        "S": "",
+        "L": ""
+      },
+      "replies": [],
+      "reactions": {},
+      "genres": [
+        "драма"
+      ],
+      "note": "",
+      "addedAt": "2026-12-01",
+      "watchedAt": null,
+      "droppedAt": null,
+      "updatedBy": "serchg0george",
+      "tmdb": {
+        "id": 250307,
+        "mediaType": "tv",
+        "originalTitle": "The Pitt",
+        "year": 2025,
+        "overview": "Повседневная жизнь медицинских работников в Питтсбургской больнице, когда онисталкиваются с личными кризисами, политикой на рабочем месте и эмоциональными нагрузками, связанными с лечением тяжелобольных пациентов, демонстрирует стойкость, необходимую для их благородного призвания.",
+        "posterPath": "/qNABFhduyxg5gvzFuuSPFRh2uls.jpg",
+        "runtime": null,
+        "imdbId": "tt31938062"
+      },
+      "statusAt": "2026-12-01T20:45:38.121Z"
+    },
+    {
+      "id": "fdfbc47b-5862-44cd-b1f1-75db33e6a3ed",
+      "title": "Одиссея",
+      "type": "movie",
+      "status": "planned",
+      "ratings": {
+        "S": null,
+        "L": null
+      },
+      "comments": {
+        "S": "",
+        "L": ""
+      },
+      "replies": [],
+      "reactions": {},
+      "genres": [
+        "приключения",
+        "боевик",
+        "фэнтези"
+      ],
+      "note": "",
+      "addedAt": "2026-11-30",
+      "watchedAt": null,
+      "droppedAt": null,
+      "updatedBy": "serchg0george",
+      "tmdb": {
+        "id": 1368337,
+        "mediaType": "movie",
+        "originalTitle": "The Odyssey",
+        "year": 2026,
+        "overview": "Прошло уже восемь лет после падения Трои, а царица Итаки Пенелопа всё ещё ждёт возвращения Одиссея из военного похода. Пока во дворце непрестанно пируют претенденты на её руку, а также на пустующий трон, и требуют выбрать одного из них, подросший принц Телемах отправляется к царю Спарты Менелаю, чтобы разузнать что-нибудь об отце. Тем временем почти потерявший память Одиссей проводит безмятежные дни на далёком острове нимфы Калипсо и мучительно вспоминает трагический путь с остатками войска из Трои — путешествие, в котором выжил он один.",
+        "posterPath": "/n7NR7SH7CyiiF70yN96r3d1jWr0.jpg",
+        "runtime": 173,
+        "imdbId": "tt33764258"
+      }
+    },
+    {
       "id": "65d712b4-61aa-4f55-8d35-676192a094d2",
       "title": "Шерлок",
       "type": "series",
-      "status": "planned",
+      "status": "watching",
       "ratings": {
         "S": null,
         "L": null
@@ -53,7 +232,7 @@
         "драма",
         "детектив"
       ],
-      "note": "",
+      "note": "смотрю сам",
       "addedAt": "2026-11-29",
       "watchedAt": null,
       "droppedAt": null,
@@ -67,7 +246,8 @@
         "posterPath": "/j1OzoewUK3fA7bjMX8oB1mwyG1P.jpg",
         "runtime": 90,
         "imdbId": "tt1475582"
-      }
+      },
+      "statusAt": "2026-12-04T10:32:37.084Z"
     },
     {
       "id": "f8ddc520-59bb-488f-9bd6-72c8cae3ff49",
@@ -76,7 +256,7 @@
       "status": "watched",
       "ratings": {
         "S": 7.5,
-        "L": null
+        "L": 7
       },
       "comments": {
         "S": "",
@@ -95,7 +275,7 @@
       "addedAt": "2026-11-26",
       "watchedAt": "2026-11-28",
       "droppedAt": null,
-      "updatedBy": "serchg0george",
+      "updatedBy": "panilubov-bit",
       "tmdb": {
         "id": 1327819,
         "mediaType": "movie",
@@ -186,9 +366,9 @@
       "id": "23ff03e5-635d-4b63-ad31-ab1904ad85b5",
       "title": "Реальная любовь",
       "type": "movie",
-      "status": "planned",
+      "status": "watched",
       "ratings": {
-        "S": null,
+        "S": 0.5,
         "L": null
       },
       "comments": {
@@ -204,7 +384,7 @@
       ],
       "note": "",
       "addedAt": "2026-11-21",
-      "watchedAt": null,
+      "watchedAt": "2026-12-06",
       "droppedAt": null,
       "updatedBy": "serchg0george",
       "tmdb": {
@@ -216,7 +396,8 @@
         "posterPath": "/bvgazyuurl8il9nYsXMU7aulWGL.jpg",
         "runtime": 135,
         "imdbId": "tt0314331"
-      }
+      },
+      "statusAt": "2026-12-06T18:16:49.189Z"
     },
     {
       "id": "7933933f-c811-45e8-9c99-af7ee33762a5",
@@ -257,7 +438,7 @@
       "id": "8cefc48f-fe0e-4fdc-91e6-69260eeffa3f",
       "title": "Голодные игры: Рассвет жатвы",
       "type": "movie",
-      "status": "planned",
+      "status": "watched",
       "ratings": {
         "S": null,
         "L": null
@@ -283,7 +464,7 @@
       ],
       "note": "",
       "addedAt": "2026-11-20",
-      "watchedAt": null,
+      "watchedAt": "2026-12-06",
       "droppedAt": null,
       "updatedBy": "serchg0george",
       "tmdb": {
@@ -295,7 +476,8 @@
         "posterPath": "/tD4kBIthK1NFxesGT5Pj42fM5u5.jpg",
         "runtime": 158,
         "imdbId": "tt32558705"
-      }
+      },
+      "statusAt": "2026-12-06T17:11:30.403Z"
     },
     {
       "id": "bbc8a333-18cb-4909-a95d-9828ce866131",
