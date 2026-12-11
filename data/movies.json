@@ -34,6 +34,59 @@
   ],
   "items": [
     {
+      "id": "d15c6693-5a3b-4de9-a00b-c2961e4cbce6",
+      "title": "Фоллаут",
+      "type": "series",
+      "status": "planned",
+      "ratings": {
+        "S": null,
+        "L": null
+      },
+      "comments": {
+        "S": "",
+        "L": ""
+      },
+      "replies": [],
+      "reactions": {},
+      "genres": [
+        "Боевик и Приключения",
+        "НФ и Фэнтези",
+        "драма"
+      ],
+      "note": "",
+      "addedAt": "2026-12-11",
+      "watchedAt": null,
+      "droppedAt": null,
+      "updatedBy": "serchg0george",
+      "tmdb": {
+        "id": 106379,
+        "mediaType": "tv",
+        "originalTitle": "Fallout",
+        "year": 2024,
+        "overview": "В середине двадцатого века американцы прячутся от ядерных ударов в огромных бомбоубежищах, где обустраивают подобие цивилизации. Спустя 219 лет жительница одного из бункеров Люси решает выйти наружу и знакомится с Пустошами - жестоким миром, в котором люди и мутировавшие существа борются за ресурсы и выживание.",
+        "posterPath": "/7o3XRf31lEtAaRNtgupOGTDD3sP.jpg",
+        "runtime": null,
+        "imdbId": "tt12637874",
+        "seasons": [
+          {
+            "number": 1,
+            "episodes": 8,
+            "year": 2024
+          },
+          {
+            "number": 2,
+            "episodes": 8,
+            "year": 2025
+          },
+          {
+            "number": 3,
+            "episodes": 0,
+            "year": null
+          }
+        ]
+      }
+    },
+    {
       "id": "6945a16e-320c-47c7-b629-8042e0507eae",
       "title": "Как выйти замуж за 3 дня",
       "type": "movie",
