@@ -1,14 +1,25 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { commitEdit, deleteItem } from "../../actions.js";
 import { STATUS_LABELS } from "../../config.js";
 import { todayStr } from "../../domain/dates.js";
-import { isStatus } from "../../domain/guards.js";
-import type { Item } from "../../domain/types.js";
+import { asRecord, isStatus } from "../../domain/guards.js";
+import type { Item, TmdbMetadata, TmdbSelection } from "../../domain/types.js";
 import { clearDraftAfterSave, draftKey, readDraft, writeDraft } from "../../state/saving.js";
 import { getTypes, render, state } from "../../state/store.js";
 import { showToast } from "../../state/toast.js";
+import { WatchlistTMDB } from "../../tmdb.js";
 
-interface Fields { title: string; type: string; status: string; note: string; genres: string; date: string; dateEdited: boolean }
+interface Fields {
+  title: string;
+  type: string;
+  status: string;
+  note: string;
+  genres: string;
+  date: string;
+  dateEdited: boolean;
+  tmdbUrl: string;
+  pendingTmdb: TmdbMetadata | null;
+}
 
 const dateKeyFor = (status: string): "watchedAt" | "droppedAt" | null => status === "watched" ? "watchedAt" : status === "dropped" ? "droppedAt" : null;
 // At status change the date resets to today (new status) or the stored date (back to the original status).
@@ -17,10 +28,42 @@ const defaultDate = (item: Item, status: string): string => {
   return key ? (status !== item.status ? todayStr() : item[key] || "") : "";
 };
 
+function defaultTmdbUrl(item: Item): string {
+  const tmdb = item.tmdb;
+  if (!tmdb || (tmdb.mediaType !== "movie" && tmdb.mediaType !== "tv") || !Number.isSafeInteger(tmdb.id) || tmdb.id <= 0) return "";
+  return `https://www.themoviedb.org/${tmdb.mediaType}/${tmdb.id}`;
+}
+
+function parsePendingTmdb(raw: unknown): TmdbMetadata | null {
+  const tmdb = asRecord(raw);
+  if (!tmdb || typeof tmdb.id !== "number" || !Number.isSafeInteger(tmdb.id) || tmdb.id <= 0) return null;
+  if (tmdb.mediaType !== "movie" && tmdb.mediaType !== "tv") return null;
+  return {
+    id: tmdb.id,
+    mediaType: tmdb.mediaType,
+    originalTitle: String(tmdb.originalTitle || ""),
+    year: typeof tmdb.year === "number" && Number.isInteger(tmdb.year) ? tmdb.year : null,
+    overview: String(tmdb.overview || ""),
+    posterPath: WatchlistTMDB.safePoster(tmdb.posterPath),
+    runtime: typeof tmdb.runtime === "number" && Number.isInteger(tmdb.runtime) ? tmdb.runtime : null,
+    ...(typeof tmdb.imdbId === "string" && /^tt\d+$/.test(tmdb.imdbId) ? { imdbId: tmdb.imdbId } : {})
+  };
+}
+
 function initialFields(item: Item, key: string): Fields {
   const types = getTypes();
   const type = types.some((t) => t.key === item.type) ? item.type : types[0]?.key ?? item.type;
-  const base: Fields = { title: item.title, type, status: item.status, note: item.note || "", genres: (item.genres || []).join(", "), date: defaultDate(item, item.status), dateEdited: false };
+  const base: Fields = {
+    title: item.title,
+    type,
+    status: item.status,
+    note: item.note || "",
+    genres: (item.genres || []).join(", "),
+    date: defaultDate(item, item.status),
+    dateEdited: false,
+    tmdbUrl: defaultTmdbUrl(item),
+    pendingTmdb: null
+  };
   const draft = readDraft(key);
   if (!draft) return base;
   const text = (value: unknown, fallback: string): string => typeof value === "string" ? value : fallback;
@@ -32,19 +75,84 @@ function initialFields(item: Item, key: string): Fields {
     note: text(draft.note, item.note),
     genres: text(draft.genres, base.genres),
     date: text(draft.date, defaultDate(item, status)),
-    dateEdited: !!draft.dateEdited
+    dateEdited: !!draft.dateEdited,
+    tmdbUrl: text(draft.tmdbUrl, base.tmdbUrl),
+    pendingTmdb: parsePendingTmdb(draft.pendingTmdb)
   };
 }
 
 export function Editor({ item }: { item: Item }) {
   const key = draftKey("item", item.id);
   const [fields, setFields] = useState(() => initialFields(item, key));
+  const [preview, setPreview] = useState<TmdbSelection | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
+  const [posterFailed, setPosterFailed] = useState(false);
   const dateInput = useRef<HTMLInputElement>(null);
+  const controllerRef = useRef<AbortController | null>(null);
+
+  useEffect(() => () => {
+    const ctrl = controllerRef.current;
+    controllerRef.current = null;
+    ctrl?.abort();
+  }, []);
+
   const update = (patch: Partial<Fields>): void => {
     const next = { ...fields, ...patch };
     setFields(next);
     writeDraft(key, next);
   };
+
+  const loadTmdb = async (): Promise<void> => {
+    const prev = controllerRef.current;
+    controllerRef.current = null;
+    prev?.abort();
+    const controller = new AbortController();
+    controllerRef.current = controller;
+    let timedOut = false;
+    const timer = setTimeout(() => { timedOut = true; controller.abort(); }, 12000);
+    setLoading(true);
+    setError("");
+    try {
+      const selection = await WatchlistTMDB.lookup(fields.tmdbUrl, controller.signal);
+      if (controllerRef.current !== controller) return;
+      setPreview(selection);
+      setPosterFailed(false);
+    } catch (err) {
+      if (controllerRef.current !== controller) return;
+      setPreview(null);
+      setError(timedOut
+        ? "TMDB долго не отвечает. Повторите поиск или добавьте вручную."
+        : err instanceof Error && err.name === "AbortError"
+          ? "Поиск отменён."
+          : err instanceof Error ? err.message : String(err));
+    } finally {
+      clearTimeout(timer);
+      if (controllerRef.current === controller) {
+        controllerRef.current = null;
+        setLoading(false);
+      }
+    }
+  };
+
+  const duplicate = preview
+    ? (state.data?.items || []).find((other) => other.id !== item.id && other.tmdb?.id === preview.tmdb.id && other.tmdb?.mediaType === preview.tmdb.mediaType)
+    : undefined;
+
+  const applyPreview = (): void => {
+    if (!preview || duplicate) return;
+    const preferred = preview.tmdb.mediaType === "tv" ? "series" : "movie";
+    const nextType = fields.type !== preferred && getTypes().some((t) => t.key === preferred) ? preferred : fields.type;
+    update({
+      title: preview.title,
+      genres: preview.genres.join(", "),
+      type: nextType,
+      pendingTmdb: preview.tmdb
+    });
+    setPreview(null);
+    setError("");
+  };
+
   const dateKey = dateKeyFor(fields.status);
   const dateLabel = fields.status === "dropped" ? "Дата отказа от просмотра" : "Дата просмотра";
 
@@ -60,14 +168,65 @@ export function Editor({ item }: { item: Item }) {
       note: fields.note.trim(),
       genres: fields.genres.split(","),
       finishedAt: fields.date || null,
-      dateEdited: fields.dateEdited
+      dateEdited: fields.dateEdited,
+      ...(fields.pendingTmdb ? { tmdb: fields.pendingTmdb } : {})
     });
     clearDraftAfterSave(key, fields);
   };
 
+  const currentTitle = fields.title.trim() || item.title;
+  const poster = preview ? WatchlistTMDB.safePoster(preview.tmdb.posterPath) : null;
+  const previewBits = preview ? [
+    preview.tmdb.mediaType === "movie" ? "Фильм" : "Сериал",
+    preview.tmdb.year,
+    preview.tmdb.runtime ? `${preview.tmdb.runtime} мин${preview.tmdb.mediaType === "tv" ? " / серия" : ""}` : null
+  ].filter(Boolean) : [];
+
   return (
     <div className="editor">
       <div className="editor-grid">
+        <div className="edit-tmdb-row">
+          <input
+            type="text"
+            className="edit-tmdb-url"
+            placeholder="Ссылка TMDB / IMDb"
+            aria-label="Ссылка TMDB / IMDb"
+            value={fields.tmdbUrl}
+            onChange={(e) => { update({ tmdbUrl: e.target.value }); setError(""); }}
+            onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); void loadTmdb(); } }}
+          />
+          <button type="button" className="btn" disabled={loading} onClick={() => { void loadTmdb(); }}>Загрузить</button>
+        </div>
+        {(error || loading || fields.pendingTmdb) && (
+          <p className={error ? "add-hint error" : "add-hint"} role={error ? "alert" : "status"}>
+            {error || (loading ? "Загружаю подробности…" : "Данные TMDB будут применены при сохранении.")}
+          </p>
+        )}
+        {preview && (
+          <div className="tmdb-preview">
+            {poster && !posterFailed
+              ? <img className="tmdb-poster" src={`https://image.tmdb.org/t/p/w185${poster}`} alt="" width={92} height={138} onError={() => setPosterFailed(true)} />
+              : <span className="tmdb-poster tmdb-no-poster">Нет постера</span>}
+            <div className="tmdb-preview-main">
+              <h3>
+                {currentTitle && currentTitle !== preview.title && <><del className="tmdb-old-title">{currentTitle}</del>{" "}</>}
+                {preview.title}
+              </h3>
+              {previewBits.length > 0 && <p>{previewBits.join(" · ")}</p>}
+              {preview.tmdb.originalTitle && preview.tmdb.originalTitle !== preview.title && <p className="add-hint">{preview.tmdb.originalTitle}</p>}
+              {preview.genres.length > 0 && <p>{preview.genres.join(" · ")}</p>}
+              {duplicate && <p className="add-hint">Уже в списке: «{duplicate.title}»</p>}
+              <div className="tmdb-preview-actions">
+                <button type="button" className="btn btn-primary" disabled={!!duplicate || loading} onClick={applyPreview}>Применить</button>
+                <button type="button" className="btn" onClick={() => setPreview(null)}>Отмена</button>
+              </div>
+            </div>
+            <details className="tmdb-description">
+              <summary>Описание</summary>
+              <p className="tmdb-overview">{preview.tmdb.overview || "Описание пока отсутствует."}</p>
+            </details>
+          </div>
+        )}
         <input type="text" className="edit-title" aria-label="Название" value={fields.title} onChange={(e) => update({ title: e.target.value })} />
         <select className="edit-type" aria-label="Тип" value={fields.type} onChange={(e) => update({ type: e.target.value })}>
           {getTypes().map((t) => <option key={t.key} value={t.key}>{t.label}</option>)}

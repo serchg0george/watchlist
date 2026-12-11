@@ -77,12 +77,13 @@ export const WatchlistTMDB = ((): WatchlistTMDBApi => {
     throw new Error("Нужна ссылка на фильм или сериал TMDB / IMDb. Или введите название.");
   }
   function cancel(): void { generation++; if (controller) controller.abort(); controller = null; }
-  async function request(path: string, params: Record<string, string | number | boolean>, signal: AbortSignal): Promise<unknown> {
-    if (!token) throw new Error("Добавьте токен TMDB в настройках ⚙ или используйте ручное добавление.");
+  async function request(path: string, params: Record<string, string | number | boolean>, signal?: AbortSignal): Promise<unknown> {
+    const activeToken = token || read(TOKEN_KEY) || "";
+    if (!activeToken) throw new Error("Добавьте токен TMDB в настройках ⚙ или используйте ручное добавление.");
     const url = new URL(API + path);
     Object.entries({ language: "ru-RU", ...params }).forEach(([key, value]) => url.searchParams.set(key, String(value)));
     let response: Response;
-    try { response = await fetch(url.href, { headers: { Authorization: `Bearer ${token}`, Accept: "application/json" }, signal, cache: "no-store", credentials: "omit", redirect: "error" }); }
+    try { response = await fetch(url.href, { headers: { Authorization: `Bearer ${activeToken}`, Accept: "application/json" }, signal, cache: "no-store", credentials: "omit", redirect: "error" }); }
     catch (error) { if (error instanceof Error && error.name === "AbortError") throw error; throw new Error("TMDB недоступен. Проверьте интернет или добавьте вручную — текст сохранён."); }
     if (!response.ok) {
       if (response.status === 401 || response.status === 403) throw new Error("TMDB не принял токен. Проверьте его в настройках ⚙.");
@@ -341,5 +342,30 @@ export const WatchlistTMDB = ((): WatchlistTMDBApi => {
     restore();
     if (!input.value && !token) message("Для поиска добавьте токен TMDB через ⚙. Можно добавить название вручную.");
   }
-  return { init, parseQuery, asMetadata, safePoster, acknowledgeSave };
+  async function lookup(link: string, signal?: AbortSignal): Promise<TmdbSelection> {
+    const parsed = parseQuery(link);
+    if ("query" in parsed) throw new Error("Нужна ссылка TMDB / IMDb.");
+    let mediaType: MediaType;
+    let id: number;
+    if ("imdbId" in parsed) {
+      const found = asRecord(await request(`/find/${parsed.imdbId}`, { external_source: "imdb_id" }, signal));
+      const candidates: Array<{ mediaType: MediaType; id: number }> = [];
+      for (const [key, type] of [["movie_results", "movie"], ["tv_results", "tv"]] as const) {
+        const list = Array.isArray(found?.[key]) ? found[key] : [];
+        for (const entry of list) {
+          const entryId = asRecord(entry)?.id;
+          if (typeof entryId === "number" && Number.isSafeInteger(entryId) && entryId > 0) {
+            candidates.push({ mediaType: type, id: entryId });
+          }
+        }
+      }
+      if (!candidates.length) throw new Error("Этот фильм или сериал не найден в TMDB.");
+      ({ mediaType, id } = candidates[0]);
+    } else {
+      ({ mediaType, id } = parsed);
+    }
+    const raw = await request(`/${mediaType}/${id}`, { append_to_response: "external_ids" }, signal);
+    return asMetadata(raw, mediaType);
+  }
+  return { init, parseQuery, asMetadata, lookup, safePoster, acknowledgeSave };
 })();
