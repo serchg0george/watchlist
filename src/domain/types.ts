@@ -29,6 +29,12 @@ export interface Reply {
 
 export type Reactions = Record<string, Partial<Record<Person, ReactionKind[]>>>;
 
+export interface TmdbSeason {
+  number: number;
+  episodes: number;
+  year: number | null;
+}
+
 export interface TmdbMetadata {
   id: number;
   mediaType: MediaType;
@@ -38,6 +44,7 @@ export interface TmdbMetadata {
   posterPath: string | null;
   runtime: number | null;
   imdbId?: string;
+  seasons?: TmdbSeason[];
 }
 
 export interface Item {
@@ -58,6 +65,7 @@ export interface Item {
   statusAt?: string;
   updatedBy: string;
   tmdb?: TmdbMetadata;
+  season?: number | null;
 }
 
 export interface WatchlistData {

@@ -8,7 +8,7 @@ import { DEFAULT_TYPES, REACTION_KINDS } from "../config.js";
 import { isPerson } from "./guards.js";
 import { commentAuthor } from "./items.js";
 import { normalizeGenres } from "./normalize.js";
-import type { CategoryType, Item, Person, ReactionKind, Reply, Status, TmdbMetadata, WatchlistData } from "./types.js";
+import type { CategoryType, Item, Person, ReactionKind, Reply, Status, TmdbMetadata, TmdbSeason, WatchlistData } from "./types.js";
 
 export type DateField = "watchedAt" | "droppedAt";
 
@@ -33,6 +33,8 @@ export type Op =
   | { kind: "react"; itemId: string; target: string; by: Person; reaction: ReactionKind; add: boolean }
   | { kind: "editItem"; itemId: string; fields: ItemFields; date: { field: DateField; value: string } | null; at?: string; tmdb?: TmdbMetadata }
   | { kind: "setStatus"; itemId: string; status: Status; date: string | null; at?: string }
+  | { kind: "setSeason"; itemId: string; season: number | null }
+  | { kind: "setTmdbSeasons"; itemId: string; seasons: TmdbSeason[] }
   | { kind: "batch"; ops: Exclude<Op, { kind: "batch" }>[] }
   | { kind: "deleteItem"; itemId: string }
   | { kind: "addCategory"; category: CategoryType }
@@ -170,8 +172,28 @@ export function applyOp(data: WatchlistData, op: Op, login: string): void {
       if (op.tmdb) {
         const meta: TmdbMetadata = op.tmdb;
         const taken = data.items.some((e) => e.id !== it.id && e.tmdb?.id === meta.id && e.tmdb?.mediaType === meta.mediaType);
-        if (!taken) it.tmdb = copy(meta);
+        if (!taken) {
+          it.tmdb = copy(meta);
+          if (it.season != null && (meta.mediaType !== "tv" || !Array.isArray(meta.seasons) || !meta.seasons.some((s) => s.number === it.season))) {
+            it.season = null;
+          }
+        }
       }
+      it.updatedBy = login;
+      return;
+    }
+    case "setSeason": {
+      const it = findItem(data, op.itemId);
+      if (!it) return;
+      it.season = op.season;
+      it.updatedBy = login;
+      return;
+    }
+    case "setTmdbSeasons": {
+      const it = findItem(data, op.itemId);
+      if (!it?.tmdb || it.tmdb.mediaType !== "tv") return;
+      it.tmdb = { ...it.tmdb, seasons: copy(op.seasons) };
+      if (it.season != null && !op.seasons.some((s) => s.number === it.season)) it.season = null;
       it.updatedBy = login;
       return;
     }
@@ -253,6 +275,8 @@ export function describeOp(op: Op, data: WatchlistData): string {
       : `Remove ${op.reaction} reaction from ${target(op.target)} on "${title(op.itemId)}" as ${op.by}`;
     case "editItem": return op.tmdb ? `Update "${op.fields.title}" from TMDB` : `Edit "${op.fields.title}"`;
     case "setStatus": return `Set "${title(op.itemId)}" status to ${op.status}`;
+    case "setSeason": return op.season == null ? `Clear "${title(op.itemId)}" season` : `Set "${title(op.itemId)}" season ${op.season}`;
+    case "setTmdbSeasons": return `Update "${title(op.itemId)}" seasons from TMDB`;
     case "batch": {
       const kinds = new Set(op.ops.map((o) => o.kind));
       return kinds.size === 1 ? `Bulk ${op.ops[0]?.kind} of ${op.ops.length} items` : `Bulk: ${op.ops.length} changes`;
@@ -268,7 +292,7 @@ export function describeOp(op: Op, data: WatchlistData): string {
 
 const OP_KINDS: readonly OpKind[] = [
   "addItem", "restoreItem", "markWatched", "unmarkWatched", "rate", "setComment", "addReply", "editReply",
-  "deleteReply", "react", "editItem", "setStatus", "batch", "deleteItem", "addCategory", "setCategoryColor", "renameCategory", "deleteCategory"
+  "deleteReply", "react", "editItem", "setStatus", "setSeason", "setTmdbSeasons", "batch", "deleteItem", "addCategory", "setCategoryColor", "renameCategory", "deleteCategory"
 ];
 
 /** Shallow shape check for ops restored from storage; anything unknown is dropped. */

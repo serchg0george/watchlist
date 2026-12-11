@@ -5,7 +5,7 @@ import { commentAuthor } from "./domain/items.js";
 import { normalizeGenres } from "./domain/normalize.js";
 import type { Op } from "./domain/ops.js";
 import { transliterate } from "./domain/text.js";
-import type { Item, Person, ReactionKind, Reply, Status, TmdbItemMetadata, TmdbMetadata } from "./domain/types.js";
+import type { Item, Person, ReactionKind, Reply, Status, TmdbItemMetadata, TmdbMetadata, TmdbSeason } from "./domain/types.js";
 import { applyAndSave } from "./state/saving.js";
 import { afterRender, getTypes, getTypeLabel, render, selectedIds, state } from "./state/store.js";
 import { showToast } from "./state/toast.js";
@@ -96,6 +96,21 @@ export function setStatus(id: string, status: Status): void {
   if (applyAndSave({ kind: "setStatus", itemId: id, status: target, date, at: new Date().toISOString() })) {
     offerUndo(`«${item.title}» — ${STATUS_LABELS[target]}`, snap);
   }
+}
+
+export function setSeason(id: string, season: number | null): void {
+  const item = findItem(id);
+  if (!item) return;
+  if (season !== null && (!Number.isInteger(season) || season < 1 || item.tmdb?.mediaType !== "tv" || !item.tmdb.seasons?.some((s) => s.number === season))) return;
+  if ((item.season ?? null) === season) return;
+  applyAndSave({ kind: "setSeason", itemId: id, season });
+}
+
+export function setTmdbSeasons(id: string, seasons: TmdbSeason[]): void {
+  const item = findItem(id);
+  if (!item?.tmdb || item.tmdb.mediaType !== "tv" || seasons.length === 0) return;
+  if (JSON.stringify(item.tmdb.seasons ?? null) === JSON.stringify(seasons)) return;
+  applyAndSave({ kind: "setTmdbSeasons", itemId: id, seasons });
 }
 
 export function rateItem(id: string, person: Person, value: number): void {

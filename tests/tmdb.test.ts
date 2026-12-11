@@ -162,3 +162,36 @@ describe("WatchlistTMDB.lookup", () => {
     }
   });
 });
+
+describe("WatchlistTMDB.asMetadata seasons", () => {
+  test("extracts tv seasons excluding season 0, sorted by number", () => {
+    const res = WatchlistTMDB.asMetadata({
+      id: 1399,
+      name: "Игра престолов",
+      original_name: "Game of Thrones",
+      first_air_date: "2011-04-17",
+      seasons: [
+        { season_number: 2, episode_count: 10, air_date: "2012-04-01" },
+        { season_number: 0, episode_count: 53, air_date: "2010-12-05" },
+        { season_number: 1, episode_count: 10, air_date: "2011-04-17" },
+        { season_number: 3, episode_count: 10, air_date: null }
+      ],
+      genres: []
+    }, "tv");
+    assert.deepEqual(res.tmdb.seasons, [
+      { number: 1, episodes: 10, year: 2011 },
+      { number: 2, episodes: 10, year: 2012 },
+      { number: 3, episodes: 10, year: null }
+    ]);
+  });
+
+  test("does not attach seasons for movies", () => {
+    const res = WatchlistTMDB.asMetadata({
+      id: 550,
+      title: "Бойцовский клуб",
+      seasons: [{ season_number: 1, episode_count: 1, air_date: "1999-10-15" }],
+      genres: []
+    }, "movie");
+    assert.equal(res.tmdb.seasons, undefined);
+  });
+});

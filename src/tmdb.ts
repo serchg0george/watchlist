@@ -1,6 +1,6 @@
 /* TMDB search and local add drafts. Credentials never enter item metadata. */
 
-import type { Item, MediaType, ParsedQuery, TmdbHooks, TmdbItemMetadata, TmdbSelection, WatchlistTMDBApi } from "./domain/types.js";
+import type { Item, MediaType, ParsedQuery, TmdbHooks, TmdbItemMetadata, TmdbSeason, TmdbSelection, WatchlistTMDBApi } from "./domain/types.js";
 
 export const WatchlistTMDB = ((): WatchlistTMDBApi => {
   const TOKEN_KEY = "watchlist.tmdbToken";
@@ -114,6 +114,32 @@ export const WatchlistTMDB = ((): WatchlistTMDBApi => {
       if (current === generation) { controller = null; searchButton.disabled = saving; }
     }
   }
+  function parseRawSeasons(rawSeasons: unknown): TmdbSeason[] {
+    if (!Array.isArray(rawSeasons)) return [];
+    const byNumber = new Map<number, TmdbSeason>();
+    for (const entry of rawSeasons) {
+      const rec = asRecord(entry);
+      const num = rec?.season_number;
+      if (typeof num !== "number" || !Number.isInteger(num) || num < 1 || byNumber.has(num)) continue;
+      const episodes = typeof rec?.episode_count === "number" && Number.isInteger(rec.episode_count) && rec.episode_count >= 0 ? rec.episode_count : 0;
+      const airDate = rec?.air_date;
+      const year = typeof airDate === "string" && /^\d{4}-/.test(airDate) ? Number(airDate.slice(0, 4)) : null;
+      byNumber.set(num, { number: num, episodes, year });
+    }
+    return [...byNumber.values()].sort((a, b) => a.number - b.number);
+  }
+  function parseStoredSeasons(rawSeasons: unknown): TmdbSeason[] | undefined {
+    if (!Array.isArray(rawSeasons)) return undefined;
+    const seasons: TmdbSeason[] = [];
+    for (const entry of rawSeasons) {
+      const rec = asRecord(entry);
+      if (!rec || typeof rec.number !== "number" || !Number.isInteger(rec.number) || rec.number < 1) continue;
+      const episodes = typeof rec.episodes === "number" && Number.isInteger(rec.episodes) && rec.episodes >= 0 ? rec.episodes : 0;
+      const year = rec.year === null || (typeof rec.year === "number" && Number.isInteger(rec.year)) ? rec.year : null;
+      seasons.push({ number: rec.number, episodes, year });
+    }
+    return seasons;
+  }
   function asMetadata(raw: unknown, mediaType: MediaType): TmdbSelection {
     const rawObj = asRecord(raw);
     if (!rawObj || typeof rawObj.id !== "number" || !Number.isSafeInteger(rawObj.id) || rawObj.id <= 0 || !["movie", "tv"].includes(mediaType)) {
@@ -130,6 +156,7 @@ export const WatchlistTMDB = ((): WatchlistTMDBApi => {
     const extIds = asRecord(rawObj.external_ids);
     const imdbRaw = rawObj.imdb_id || extIds?.imdb_id;
     const imdbId = typeof imdbRaw === "string" && /^tt\d+$/.test(imdbRaw) ? imdbRaw : undefined;
+    const seasons = mediaType === "tv" && Array.isArray(rawObj.seasons) ? parseRawSeasons(rawObj.seasons) : undefined;
     return {
       title,
       tmdb: {
@@ -140,7 +167,8 @@ export const WatchlistTMDB = ((): WatchlistTMDBApi => {
         overview: typeof rawObj.overview === "string" ? rawObj.overview : "",
         posterPath: safePoster(rawObj.poster_path),
         runtime,
-        ...(imdbId ? { imdbId } : {})
+        ...(imdbId ? { imdbId } : {}),
+        ...(seasons ? { seasons } : {})
       },
       genres: [...new Set((Array.isArray(rawObj.genres) ? rawObj.genres : [])
         .map((genre) => asRecord(genre)?.name)
@@ -289,6 +317,7 @@ export const WatchlistTMDB = ((): WatchlistTMDBApi => {
     const item = asRecord(draft.selected);
     const tmdb = asRecord(item?.tmdb);
     if (item && typeof item.title === "string" && tmdb && typeof tmdb.id === "number" && Number.isSafeInteger(tmdb.id) && (tmdb.mediaType === "movie" || tmdb.mediaType === "tv")) {
+      const seasons = tmdb.mediaType === "tv" ? parseStoredSeasons(tmdb.seasons) : undefined;
       selected = {
         title: item.title,
         tmdb: {
@@ -299,7 +328,8 @@ export const WatchlistTMDB = ((): WatchlistTMDBApi => {
           overview: String(tmdb.overview || ""),
           posterPath: safePoster(tmdb.posterPath),
           runtime: typeof tmdb.runtime === "number" && Number.isInteger(tmdb.runtime) ? tmdb.runtime : null,
-          ...(typeof tmdb.imdbId === "string" && /^tt\d+$/.test(tmdb.imdbId) ? { imdbId: tmdb.imdbId } : {})
+          ...(typeof tmdb.imdbId === "string" && /^tt\d+$/.test(tmdb.imdbId) ? { imdbId: tmdb.imdbId } : {}),
+          ...(seasons ? { seasons } : {})
         },
         genres: Array.isArray(item.genres) ? item.genres.filter((genre): genre is string => typeof genre === "string") : []
       };
