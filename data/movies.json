@@ -955,32 +955,6 @@
       ]
     },
     {
-      "id": "07e791d7-1405-4943-a3dc-716449ae4228",
-      "title": "Дрянь Сезон 2",
-      "type": "series",
-      "status": "watched",
-      "ratings": {
-        "S": 9,
-        "L": 9
-      },
-      "comments": {
-        "S": "Очень крепкий второй сезон, очень хороший сериал в целом",
-        "L": ""
-      },
-      "note": "",
-      "addedAt": "2026-11-16",
-      "watchedAt": "2026-11-23",
-      "updatedBy": "serchg0george",
-      "replies": [],
-      "reactions": {},
-      "genres": [
-        "комедия",
-        "драма"
-      ],
-      "droppedAt": null,
-      "statusAt": "2026-11-23T21:02:26.807Z"
-    },
-    {
       "id": "6fd42c57-b829-456d-90a3-ef35af589ce3",
       "title": "Знакомьтесь, Джо Блэк",
       "type": "movie",
