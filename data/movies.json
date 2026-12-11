@@ -1705,7 +1705,7 @@
     },
     {
       "id": "dyuna-2",
-      "title": "Дюна: часть 2",
+      "title": "Дюна: Часть вторая",
       "type": "movie",
       "status": "watched",
       "ratings": {
@@ -1719,15 +1719,24 @@
       "note": "",
       "addedAt": "2026-11-15",
       "watchedAt": "2026-11-15",
-      "updatedBy": "panilubov-bit",
+      "updatedBy": "serchg0george",
       "replies": [],
       "reactions": {},
       "genres": [
         "фантастика",
-        "приключения",
-        "драма"
+        "приключения"
       ],
-      "droppedAt": null
+      "droppedAt": null,
+      "tmdb": {
+        "id": 693134,
+        "mediaType": "movie",
+        "originalTitle": "Dune: Part Two",
+        "year": 2024,
+        "overview": "Герцог Пол Атрейдес присоединяется к фременам, чтобы стать Муад Дибом, одновременно пытаясь остановить наступление войны.",
+        "posterPath": "/3aLghRkuJc9cs770fxo4a6YWht3.jpg",
+        "runtime": 166,
+        "imdbId": "tt15239678"
+      }
     },
     {
       "id": "graf-monte-kristo",
