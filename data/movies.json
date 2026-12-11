@@ -39,7 +39,7 @@
       "type": "movie",
       "status": "watched",
       "ratings": {
-        "S": null,
+        "S": 7,
         "L": null
       },
       "comments": {
