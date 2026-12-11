@@ -37,7 +37,7 @@
       "id": "2d4566fb-63ce-43ca-bbec-d485272a7ede",
       "title": "Безумная свадьба",
       "type": "movie",
-      "status": "planned",
+      "status": "watching",
       "ratings": {
         "S": null,
         "L": null
@@ -65,7 +65,8 @@
         "posterPath": "/cY988HnjjqYRiIobw9UkI22QTLZ.jpg",
         "runtime": 94,
         "imdbId": "tt2800240"
-      }
+      },
+      "statusAt": "2026-12-11T22:41:46.026Z"
     },
     {
       "id": "231af706-aae4-448b-bf42-eaf9409d5400",
