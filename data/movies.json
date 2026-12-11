@@ -1603,7 +1603,7 @@
       "note": "",
       "addedAt": "2026-11-15",
       "watchedAt": "2026-11-15",
-      "updatedBy": "panilubov-bit",
+      "updatedBy": "serchg0george",
       "replies": [],
       "reactions": {
         "L": {
@@ -1613,11 +1613,48 @@
         }
       },
       "genres": [
-        "триллер",
-        "психологический",
-        "криминал"
+        "детектив",
+        "криминал",
+        "драма"
       ],
-      "droppedAt": null
+      "droppedAt": null,
+      "tmdb": {
+        "id": 78191,
+        "mediaType": "tv",
+        "originalTitle": "You",
+        "year": 2018,
+        "overview": "Ужасно обаятельный, но одержимый мужчина не остановится ни перед чем, чтобы стать частью жизни женщин, которые вызывают в нем трепет.",
+        "posterPath": "/9XJACue1ENlSfTRR43HDuYqn1pQ.jpg",
+        "runtime": null,
+        "imdbId": "tt7335184",
+        "seasons": [
+          {
+            "number": 1,
+            "episodes": 10,
+            "year": 2018
+          },
+          {
+            "number": 2,
+            "episodes": 10,
+            "year": 2019
+          },
+          {
+            "number": 3,
+            "episodes": 10,
+            "year": 2021
+          },
+          {
+            "number": 4,
+            "episodes": 10,
+            "year": 2023
+          },
+          {
+            "number": 5,
+            "episodes": 10,
+            "year": 2025
+          }
+        ]
+      }
     },
     {
       "id": "sumerki",
