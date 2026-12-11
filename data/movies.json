@@ -37,7 +37,7 @@
       "id": "2d4566fb-63ce-43ca-bbec-d485272a7ede",
       "title": "Безумная свадьба",
       "type": "movie",
-      "status": "watching",
+      "status": "watched",
       "ratings": {
         "S": null,
         "L": null
@@ -53,7 +53,7 @@
       ],
       "note": "",
       "addedAt": "2026-12-12",
-      "watchedAt": null,
+      "watchedAt": "2026-12-12",
       "droppedAt": null,
       "updatedBy": "serchg0george",
       "tmdb": {
@@ -66,7 +66,7 @@
         "runtime": 94,
         "imdbId": "tt2800240"
       },
-      "statusAt": "2026-12-11T22:41:46.026Z"
+      "statusAt": "2026-12-11T22:41:49.302Z"
     },
     {
       "id": "231af706-aae4-448b-bf42-eaf9409d5400",
