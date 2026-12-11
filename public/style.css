@@ -1234,47 +1234,44 @@ body.selecting .toast { bottom: calc(84px + env(safe-area-inset-bottom, 0px)); }
 .catalog-poster { display: block; width: 92px; height: 138px; object-fit: cover; flex: 0 0 92px; border-radius: 8px; background: var(--track); }
 .catalog-description { min-width: 0; font-size: 14px; white-space: pre-line; overflow-wrap: anywhere; }
 .catalog-source { display: inline-block; margin-top: 8px; font-size: 13px; overflow-wrap: anywhere; }
-.season-tracker { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; min-width: 0; }
-.season-tracker-empty { align-items: center; }
+.season-tracker { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-start; gap: 8px 6px; margin-bottom: 10px; min-width: 0; }
+/* Same size family as the header badges (.badge): 12px text, 2px 9px padding, pill radius. */
 .season-btn {
-  flex: 1 1 96px;
+  position: relative;
   display: inline-flex;
   align-items: center;
-  justify-content: center;
-  gap: 6px;
-  min-height: 40px;
-  padding: 6px 12px;
+  gap: 3px;
+  padding: 2px 9px;
   border: 1px solid var(--border);
   border-radius: 999px;
-  background: var(--chip-bg);
+  background: transparent;
   color: var(--text);
-  box-shadow: var(--shadow);
   font: inherit;
-  font-size: 13px;
+  font-size: 12px;
+  line-height: 1.5;
   font-weight: 500;
   white-space: nowrap;
   cursor: pointer;
-  transition: background-color 0.15s, box-shadow 0.15s, transform 0.1s;
 }
-.season-btn:hover:not(:disabled) { background: var(--card-hover); border-color: var(--accent); }
+/* Invisible tap area around the small pill. */
+.season-btn::before { content: ""; position: absolute; inset: -6px -3px; }
+.season-btn:hover:not(:disabled) { border-color: var(--accent); }
 .season-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .season-btn:disabled { cursor: default; }
-/* Watched: pressed into the card (inset shadow, 1px down), accent tint and a check mark. */
+/* Watched: pressed in (inset shadow), accent tint and a check mark. */
 .season-btn.watched {
-  background: color-mix(in srgb, var(--accent) 22%, var(--card));
-  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 18%, transparent);
+  border-color: color-mix(in srgb, var(--accent) 55%, transparent);
   color: var(--accent);
   font-weight: 600;
-  box-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.28);
-  transform: translateY(1px);
+  box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.3);
 }
-.season-btn.watched:hover:not(:disabled) { background: color-mix(in srgb, var(--accent) 30%, var(--card)); }
 .season-check { font-weight: 700; }
 @media (prefers-color-scheme: dark) {
   .season-btn.watched {
-    background: color-mix(in srgb, var(--accent) 26%, #000000);
+    background: color-mix(in srgb, var(--accent) 24%, transparent);
     color: color-mix(in srgb, var(--accent) 70%, #ffffff);
-    box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.65);
+    box-shadow: inset 0 1px 4px rgba(0, 0, 0, 0.7);
   }
 }
 .save-indicator.save-error { color: var(--danger); opacity: 1; }
