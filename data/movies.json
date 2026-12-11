@@ -1801,11 +1801,33 @@
         }
       },
       "genres": [
-        "боевик",
+        "Боевик и Приключения",
         "криминал",
         "драма"
       ],
-      "droppedAt": null
+      "droppedAt": null,
+      "tmdb": {
+        "id": 67178,
+        "mediaType": "tv",
+        "originalTitle": "Marvel's The Punisher",
+        "year": 2017,
+        "overview": "После того, как семья Фрэнка Касла была убита во время перестрелки нескольких банд Нью-Йорка, он решает отомстить и начинает охоту на преступников города. В преступном мире он становится известен как Каратель.",
+        "posterPath": "/wUlX8npglxkoj8OX5eK8HpLoWSj.jpg",
+        "runtime": 53,
+        "imdbId": "tt5675620",
+        "seasons": [
+          {
+            "number": 1,
+            "episodes": 13,
+            "year": 2017
+          },
+          {
+            "number": 2,
+            "episodes": 13,
+            "year": 2019
+          }
+        ]
+      }
     }
   ]
 }
