@@ -1688,9 +1688,20 @@
       },
       "genres": [
         "фэнтези",
+        "драма",
         "мелодрама"
       ],
-      "droppedAt": null
+      "droppedAt": null,
+      "tmdb": {
+        "id": 8966,
+        "mediaType": "movie",
+        "originalTitle": "Twilight",
+        "year": 2008,
+        "overview": "Девушка влюбляется в таинственного одноклассника и попадает в сверхъестественный мир, наполненный враждой между вампирскими кланами.",
+        "posterPath": "/bBfBLyHm8U5KP1Y8nz4H56ou793.jpg",
+        "runtime": 122,
+        "imdbId": "tt1099212"
+      }
     },
     {
       "id": "dyuna-2",
