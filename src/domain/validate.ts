@@ -82,6 +82,40 @@ export function validateData(raw: unknown): ValidationResult {
       warnings.push(`${at}: statusAt ${JSON.stringify(item.statusAt)} is not an ISO timestamp.`);
     }
 
+    const tmdb = asRecord(item.tmdb);
+    const seasonsRaw = tmdb?.seasons;
+    if (seasonsRaw !== undefined) {
+      if (!Array.isArray(seasonsRaw)) {
+        errors.push(`${at}: tmdb.seasons is not an array.`);
+      } else {
+        seasonsRaw.forEach((rawSeason, i) => {
+          const season = asRecord(rawSeason);
+          if (!season) {
+            errors.push(`${at}: tmdb.seasons[${i}] is not an object.`);
+            return;
+          }
+          if (typeof season.number !== "number" || !Number.isInteger(season.number) || season.number < 1) {
+            errors.push(`${at}: tmdb.seasons[${i}].number ${JSON.stringify(season.number)} must be an integer >= 1.`);
+          }
+          if (typeof season.episodes !== "number" || !Number.isInteger(season.episodes) || season.episodes < 0) {
+            errors.push(`${at}: tmdb.seasons[${i}].episodes ${JSON.stringify(season.episodes)} must be a non-negative integer.`);
+          }
+          if (season.year !== null && (typeof season.year !== "number" || !Number.isInteger(season.year))) {
+            errors.push(`${at}: tmdb.seasons[${i}].year ${JSON.stringify(season.year)} must be an integer or null.`);
+          }
+        });
+      }
+    }
+    if (item.season !== undefined && item.season !== null) {
+      if (typeof item.season !== "number" || !Number.isInteger(item.season) || item.season < 1) {
+        errors.push(`${at}: season ${JSON.stringify(item.season)} must be a positive integer.`);
+      } else if (tmdb?.mediaType !== "tv" || !Array.isArray(seasonsRaw)) {
+        errors.push(`${at}: season ${JSON.stringify(item.season)} is set without tv tmdb.seasons.`);
+      } else if (!seasonsRaw.some((s) => asRecord(s)?.number === item.season)) {
+        errors.push(`${at}: season ${item.season} is not in tmdb.seasons.`);
+      }
+    }
+
     const normalized = once.items[index];
     if (normalized) {
       for (const key of Object.keys(item)) {

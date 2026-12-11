@@ -130,3 +130,27 @@ describe("validateData statusAt", () => {
     }
   });
 });
+
+describe("validateData seasons", () => {
+  const seasons = [
+    { number: 1, episodes: 10, year: 2020 },
+    { number: 2, episodes: 8, year: null }
+  ];
+  const tvTmdb = { id: 10, mediaType: "tv", originalTitle: "Show", year: 2020, overview: "", posterPath: null, runtime: 45, seasons };
+
+  test("null, absent, or integer 1..seasons.length pass", () => {
+    assert.deepEqual(validateData(doc(item({ tmdb: tvTmdb }))), { errors: [], warnings: [] });
+    assert.deepEqual(validateData(doc(item({ tmdb: tvTmdb, season: null }))), { errors: [], warnings: [] });
+    assert.deepEqual(validateData(doc(item({ tmdb: tvTmdb, season: 1 }))), { errors: [], warnings: [] });
+    assert.deepEqual(validateData(doc(item({ tmdb: tvTmdb, season: 2 }))), { errors: [], warnings: [] });
+  });
+
+  test("rejects out-of-range, non-integer, missing seasons, and malformed tmdb.seasons", () => {
+    for (const bad of [0, -1, 1.5, "1", 3]) {
+      assert.ok(errorsOf(doc(item({ tmdb: tvTmdb, season: bad }))).some((e) => e.includes("season")), String(bad));
+    }
+    assert.ok(errorsOf(doc(item({ season: 1 }))).some((e) => e.includes("tmdb.seasons")));
+    assert.ok(errorsOf(doc(item({ tmdb: { ...tvTmdb, seasons: "bad" } }))).some((e) => e.includes("tmdb.seasons")));
+    assert.ok(errorsOf(doc(item({ tmdb: { ...tvTmdb, seasons: [{ number: 0, episodes: 5, year: 2020 }] } }))).some((e) => e.includes("tmdb.seasons[0].number")));
+  });
+});

@@ -1,6 +1,6 @@
 /* TMDB search and local add drafts. Credentials never enter item metadata. */
 
-import type { Item, MediaType, ParsedQuery, TmdbHooks, TmdbItemMetadata, TmdbSelection, WatchlistTMDBApi } from "./domain/types.js";
+import type { Item, MediaType, ParsedQuery, TmdbCandidate, TmdbHooks, TmdbItemMetadata, TmdbSeason, TmdbSelection, WatchlistTMDBApi } from "./domain/types.js";
 
 export const WatchlistTMDB = ((): WatchlistTMDBApi => {
   const TOKEN_KEY = "watchlist.tmdbToken";
@@ -114,6 +114,32 @@ export const WatchlistTMDB = ((): WatchlistTMDBApi => {
       if (current === generation) { controller = null; searchButton.disabled = saving; }
     }
   }
+  function parseRawSeasons(rawSeasons: unknown): TmdbSeason[] {
+    if (!Array.isArray(rawSeasons)) return [];
+    const byNumber = new Map<number, TmdbSeason>();
+    for (const entry of rawSeasons) {
+      const rec = asRecord(entry);
+      const num = rec?.season_number;
+      if (typeof num !== "number" || !Number.isInteger(num) || num < 1 || byNumber.has(num)) continue;
+      const episodes = typeof rec?.episode_count === "number" && Number.isInteger(rec.episode_count) && rec.episode_count >= 0 ? rec.episode_count : 0;
+      const airDate = rec?.air_date;
+      const year = typeof airDate === "string" && /^\d{4}-/.test(airDate) ? Number(airDate.slice(0, 4)) : null;
+      byNumber.set(num, { number: num, episodes, year });
+    }
+    return [...byNumber.values()].sort((a, b) => a.number - b.number);
+  }
+  function parseStoredSeasons(rawSeasons: unknown): TmdbSeason[] | undefined {
+    if (!Array.isArray(rawSeasons)) return undefined;
+    const seasons: TmdbSeason[] = [];
+    for (const entry of rawSeasons) {
+      const rec = asRecord(entry);
+      if (!rec || typeof rec.number !== "number" || !Number.isInteger(rec.number) || rec.number < 1) continue;
+      const episodes = typeof rec.episodes === "number" && Number.isInteger(rec.episodes) && rec.episodes >= 0 ? rec.episodes : 0;
+      const year = rec.year === null || (typeof rec.year === "number" && Number.isInteger(rec.year)) ? rec.year : null;
+      seasons.push({ number: rec.number, episodes, year });
+    }
+    return seasons;
+  }
   function asMetadata(raw: unknown, mediaType: MediaType): TmdbSelection {
     const rawObj = asRecord(raw);
     if (!rawObj || typeof rawObj.id !== "number" || !Number.isSafeInteger(rawObj.id) || rawObj.id <= 0 || !["movie", "tv"].includes(mediaType)) {
@@ -130,6 +156,7 @@ export const WatchlistTMDB = ((): WatchlistTMDBApi => {
     const extIds = asRecord(rawObj.external_ids);
     const imdbRaw = rawObj.imdb_id || extIds?.imdb_id;
     const imdbId = typeof imdbRaw === "string" && /^tt\d+$/.test(imdbRaw) ? imdbRaw : undefined;
+    const seasons = mediaType === "tv" && Array.isArray(rawObj.seasons) ? parseRawSeasons(rawObj.seasons) : undefined;
     return {
       title,
       tmdb: {
@@ -140,7 +167,8 @@ export const WatchlistTMDB = ((): WatchlistTMDBApi => {
         overview: typeof rawObj.overview === "string" ? rawObj.overview : "",
         posterPath: safePoster(rawObj.poster_path),
         runtime,
-        ...(imdbId ? { imdbId } : {})
+        ...(imdbId ? { imdbId } : {}),
+        ...(seasons ? { seasons } : {})
       },
       genres: [...new Set((Array.isArray(rawObj.genres) ? rawObj.genres : [])
         .map((genre) => asRecord(genre)?.name)
@@ -197,16 +225,35 @@ export const WatchlistTMDB = ((): WatchlistTMDBApi => {
       message("Проверьте фильм и категорию перед добавлением.");
     });
   }
-  interface TmdbCandidate {
-    id: number;
-    media_type: MediaType;
-    title?: unknown;
-    name?: unknown;
-    original_title?: unknown;
-    original_name?: unknown;
-    release_date?: unknown;
-    first_air_date?: unknown;
-    poster_path?: unknown;
+  /** Search results for a title (/search/multi) or an IMDb id (/find): movies and series only. DOM-independent. */
+  async function fetchCandidates(parsed: { query: string } | { imdbId: string }, signal?: AbortSignal): Promise<TmdbCandidate[]> {
+    const data = "imdbId" in parsed
+      ? await request(`/find/${parsed.imdbId}`, { external_source: "imdb_id" }, signal)
+      : await request("/search/multi", { query: parsed.query, include_adult: false }, signal);
+    const dataObj = asRecord(data);
+    const found: unknown[] = "imdbId" in parsed
+      ? [
+          ...(Array.isArray(dataObj?.movie_results) ? dataObj.movie_results : []).map((item) => ({ ...(asRecord(item) || {}), media_type: "movie" })),
+          ...(Array.isArray(dataObj?.tv_results) ? dataObj.tv_results : []).map((item) => ({ ...(asRecord(item) || {}), media_type: "tv" }))
+        ]
+      : (Array.isArray(dataObj?.results) ? dataObj.results : []);
+    const candidates: TmdbCandidate[] = [];
+    for (const item of found) {
+      const rec = asRecord(item);
+      if (!rec || (rec.media_type !== "movie" && rec.media_type !== "tv") || typeof rec.id !== "number" || !Number.isSafeInteger(rec.id) || rec.id <= 0) continue;
+      const title = String(rec.title || rec.name || rec.original_title || rec.original_name || "Без названия");
+      const dateStr = typeof rec.release_date === "string" && rec.release_date
+        ? rec.release_date
+        : typeof rec.first_air_date === "string" ? rec.first_air_date : "";
+      candidates.push({
+        id: rec.id,
+        mediaType: rec.media_type,
+        title,
+        year: /^\d{4}/.test(dateStr) ? Number(dateStr.slice(0, 4)) : null,
+        posterPath: safePoster(rec.poster_path)
+      });
+    }
+    return candidates;
   }
   async function search(): Promise<void> {
     if (saving) return;
@@ -216,30 +263,13 @@ export const WatchlistTMDB = ((): WatchlistTMDBApi => {
     if ("id" in parsedQuery) { await choose(parsedQuery.id, parsedQuery.mediaType); return; }
     await run(async (signal, current) => {
       message("Ищу в TMDB…");
-      const data = "imdbId" in parsedQuery
-        ? await request(`/find/${parsedQuery.imdbId}`, { external_source: "imdb_id" }, signal)
-        : await request("/search/multi", { query: parsedQuery.query, include_adult: false }, signal);
+      const candidates = await fetchCandidates(parsedQuery, signal);
       if (!current()) return;
-      const dataObj = asRecord(data);
-      const found: unknown[] = "imdbId" in parsedQuery
-        ? [
-            ...(Array.isArray(dataObj?.movie_results) ? dataObj.movie_results : []).map((item) => ({ ...(asRecord(item) || {}), media_type: "movie" })),
-            ...(Array.isArray(dataObj?.tv_results) ? dataObj.tv_results : []).map((item) => ({ ...(asRecord(item) || {}), media_type: "tv" }))
-          ]
-        : (Array.isArray(dataObj?.results) ? dataObj.results : []);
-      const candidates = found.filter((item): item is TmdbCandidate => {
-        const rec = asRecord(item);
-        return !!rec && (rec.media_type === "movie" || rec.media_type === "tv") && typeof rec.id === "number" && Number.isSafeInteger(rec.id) && rec.id > 0;
-      });
       for (const candidate of candidates) {
-        const title = String(candidate.title || candidate.name || candidate.original_title || candidate.original_name || "Без названия");
-        const dateStr = typeof candidate.release_date === "string" && candidate.release_date
-          ? candidate.release_date
-          : typeof candidate.first_air_date === "string" ? candidate.first_air_date : "";
-        const year = dateStr.slice(0, 4);
-        const btn = node("button", { type: "button", class: "tmdb-result", "aria-label": `Выбрать: ${title}${year ? ` (${year})` : ""}` }, image(candidate.poster_path),
-          node("span", { class: "tmdb-result-copy" }, node("strong", { text: title }), node("small", { text: [candidate.media_type === "movie" ? "Фильм" : "Сериал", year].filter(Boolean).join(" · ") })));
-        btn.addEventListener("click", () => choose(candidate.id, candidate.media_type));
+        const year = candidate.year ? String(candidate.year) : "";
+        const btn = node("button", { type: "button", class: "tmdb-result", "aria-label": `Выбрать: ${candidate.title}${year ? ` (${year})` : ""}` }, image(candidate.posterPath),
+          node("span", { class: "tmdb-result-copy" }, node("strong", { text: candidate.title }), node("small", { text: [candidate.mediaType === "movie" ? "Фильм" : "Сериал", year].filter(Boolean).join(" · ") })));
+        btn.addEventListener("click", () => choose(candidate.id, candidate.mediaType));
         results.append(btn);
       }
       message(candidates.length ? `Найдено: ${candidates.length}. Выберите нужный вариант.` : "Ничего не найдено. Попробуйте оригинальное название или добавьте вручную.");
@@ -289,6 +319,7 @@ export const WatchlistTMDB = ((): WatchlistTMDBApi => {
     const item = asRecord(draft.selected);
     const tmdb = asRecord(item?.tmdb);
     if (item && typeof item.title === "string" && tmdb && typeof tmdb.id === "number" && Number.isSafeInteger(tmdb.id) && (tmdb.mediaType === "movie" || tmdb.mediaType === "tv")) {
+      const seasons = tmdb.mediaType === "tv" ? parseStoredSeasons(tmdb.seasons) : undefined;
       selected = {
         title: item.title,
         tmdb: {
@@ -299,7 +330,8 @@ export const WatchlistTMDB = ((): WatchlistTMDBApi => {
           overview: String(tmdb.overview || ""),
           posterPath: safePoster(tmdb.posterPath),
           runtime: typeof tmdb.runtime === "number" && Number.isInteger(tmdb.runtime) ? tmdb.runtime : null,
-          ...(typeof tmdb.imdbId === "string" && /^tt\d+$/.test(tmdb.imdbId) ? { imdbId: tmdb.imdbId } : {})
+          ...(typeof tmdb.imdbId === "string" && /^tt\d+$/.test(tmdb.imdbId) ? { imdbId: tmdb.imdbId } : {}),
+          ...(seasons ? { seasons } : {})
         },
         genres: Array.isArray(item.genres) ? item.genres.filter((genre): genre is string => typeof genre === "string") : []
       };
@@ -342,6 +374,12 @@ export const WatchlistTMDB = ((): WatchlistTMDBApi => {
     restore();
     if (!input.value && !token) message("Для поиска добавьте токен TMDB через ⚙. Можно добавить название вручную.");
   }
+  /** Title (or IMDb link) search for callers outside the add form. TMDB links resolve through lookup(). */
+  async function searchTitle(value: string, signal?: AbortSignal): Promise<TmdbCandidate[]> {
+    const parsed = parseQuery(value);
+    if ("id" in parsed) throw new Error("Для ссылки TMDB используйте загрузку по ссылке.");
+    return fetchCandidates(parsed, signal);
+  }
   async function lookup(link: string, signal?: AbortSignal): Promise<TmdbSelection> {
     const parsed = parseQuery(link);
     if ("query" in parsed) throw new Error("Нужна ссылка TMDB / IMDb.");
@@ -367,5 +405,5 @@ export const WatchlistTMDB = ((): WatchlistTMDBApi => {
     const raw = await request(`/${mediaType}/${id}`, { append_to_response: "external_ids" }, signal);
     return asMetadata(raw, mediaType);
   }
-  return { init, parseQuery, asMetadata, lookup, safePoster, acknowledgeSave };
+  return { init, parseQuery, asMetadata, lookup, search: searchTitle, safePoster, acknowledgeSave };
 })();

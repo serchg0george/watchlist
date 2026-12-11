@@ -1165,7 +1165,7 @@ body.selecting .toast { bottom: calc(84px + env(safe-area-inset-bottom, 0px)); }
 
 @media (min-width: 640px) {
   .editor-grid { grid-template-columns: 1fr 1fr; }
-  .editor-grid .edit-title, .editor-grid .edit-note, .editor-grid .edit-tmdb-row, .editor-grid .add-hint, .editor-grid .tmdb-preview { grid-column: 1 / -1; }
+  .editor-grid .edit-title, .editor-grid .edit-note, .editor-grid .edit-tmdb-row, .editor-grid .add-hint, .editor-grid .tmdb-preview, .editor-grid .tmdb-results { grid-column: 1 / -1; }
 }
 
 /* ===== Catalog search and compact cards ===== */
@@ -1234,6 +1234,8 @@ body.selecting .toast { bottom: calc(84px + env(safe-area-inset-bottom, 0px)); }
 .catalog-poster { display: block; width: 92px; height: 138px; object-fit: cover; flex: 0 0 92px; border-radius: 8px; background: var(--track); }
 .catalog-description { min-width: 0; font-size: 14px; white-space: pre-line; overflow-wrap: anywhere; }
 .catalog-source { display: inline-block; margin-top: 8px; font-size: 13px; overflow-wrap: anywhere; }
+.season-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 10px; }
+.season-select { max-width: 100%; }
 .save-indicator.save-error { color: var(--danger); opacity: 1; }
 #retry-save-btn { min-height: 40px; padding: 6px 10px; }
 .mobile-add-btn { display: none; }

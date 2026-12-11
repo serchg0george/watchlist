@@ -29,6 +29,12 @@ export interface Reply {
 
 export type Reactions = Record<string, Partial<Record<Person, ReactionKind[]>>>;
 
+export interface TmdbSeason {
+  number: number;
+  episodes: number;
+  year: number | null;
+}
+
 export interface TmdbMetadata {
   id: number;
   mediaType: MediaType;
@@ -38,6 +44,7 @@ export interface TmdbMetadata {
   posterPath: string | null;
   runtime: number | null;
   imdbId?: string;
+  seasons?: TmdbSeason[];
 }
 
 export interface Item {
@@ -58,6 +65,7 @@ export interface Item {
   statusAt?: string;
   updatedBy: string;
   tmdb?: TmdbMetadata;
+  season?: number | null;
 }
 
 export interface WatchlistData {
@@ -70,6 +78,14 @@ export interface TmdbSelection {
   title: string;
   tmdb: TmdbMetadata;
   genres: string[];
+}
+
+export interface TmdbCandidate {
+  id: number;
+  mediaType: MediaType;
+  title: string;
+  year: number | null;
+  posterPath: string | null;
 }
 
 export interface TmdbItemMetadata {
@@ -94,6 +110,7 @@ export interface WatchlistTMDBApi {
   parseQuery: (value: string) => ParsedQuery;
   asMetadata: (raw: unknown, mediaType: MediaType) => TmdbSelection;
   lookup: (link: string, signal?: AbortSignal) => Promise<TmdbSelection>;
+  search: (query: string, signal?: AbortSignal) => Promise<TmdbCandidate[]>;
   safePoster: (path: unknown) => string | null;
   acknowledgeSave: () => void;
 }

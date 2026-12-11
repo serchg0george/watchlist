@@ -3,7 +3,7 @@ import { describe, test } from "node:test";
 import { applyOp, describeOp, isOp } from "../src/domain/ops.js";
 import type { ItemFields, Op } from "../src/domain/ops.js";
 import { normalize } from "../src/domain/normalize.js";
-import type { Item, TmdbMetadata, WatchlistData } from "../src/domain/types.js";
+import type { Item, TmdbMetadata, TmdbSeason, WatchlistData } from "../src/domain/types.js";
 
 const clone = <T>(value: T): T => JSON.parse(JSON.stringify(value)) as T;
 
@@ -300,6 +300,51 @@ describe("applyOp", () => {
     assert.deepEqual(item(data, "other").tmdb, before);
   });
 
+  test("setSeason sets and clears season, ignores missing item, idempotent", () => {
+    const { once, twice } = applyTwice({ kind: "setSeason", itemId: "other", season: 2 });
+    assert.equal(item(once, "other").season, 2);
+    assert.equal(item(once, "other").updatedBy, "bob");
+    assert.deepEqual(twice, once);
+    applyOp(once, { kind: "setSeason", itemId: "other", season: null }, "carol");
+    assert.equal(item(once, "other").season, null);
+    assert.equal(item(once, "other").updatedBy, "carol");
+  });
+
+  test("setTmdbSeasons saves a copy on tv items, ignores non-tv and missing tmdb, idempotent", () => {
+    const seasons: TmdbSeason[] = [
+      { number: 1, episodes: 10, year: 2020 },
+      { number: 2, episodes: 8, year: 2022 }
+    ];
+    const op: Op = { kind: "setTmdbSeasons", itemId: "other", seasons };
+    const { once, twice } = applyTwice(op);
+    assert.deepEqual(item(once, "other").tmdb?.seasons, seasons);
+    assert.ok(item(once, "other").tmdb?.seasons !== seasons);
+    assert.equal(item(once, "other").updatedBy, "bob");
+    assert.deepEqual(twice, once);
+
+    // Item without tmdb and movie item with tmdb ignore setTmdbSeasons.
+    const data = makeData();
+    applyOp(data, { kind: "editItem", itemId: "dune", fields: { ...fields, type: "movie" }, date: null, tmdb: tmdbMeta(10, "movie") }, "a");
+    const beforeDune = clone(item(data, "dune"));
+    applyOp(data, { kind: "setTmdbSeasons", itemId: "dune", seasons }, "bob");
+    assert.deepEqual(item(data, "dune"), beforeDune);
+
+    // Reducing seasons clears out-of-range season; editItem with non-tv or fewer seasons also clears it.
+    applyOp(once, { kind: "setSeason", itemId: "other", season: 2 }, "bob");
+    applyOp(once, { kind: "setTmdbSeasons", itemId: "other", seasons: [seasons[0]!] }, "bob");
+    assert.equal(item(once, "other").season, null);
+
+    applyOp(once, { kind: "setTmdbSeasons", itemId: "other", seasons }, "bob");
+    applyOp(once, { kind: "setSeason", itemId: "other", season: 2 }, "bob");
+    applyOp(once, { kind: "editItem", itemId: "other", fields, date: null, tmdb: { ...tmdbMeta(5, "tv"), seasons: [seasons[0]!] } }, "bob");
+    assert.equal(item(once, "other").season, null);
+
+    applyOp(once, { kind: "editItem", itemId: "other", fields, date: null, tmdb: { ...tmdbMeta(5, "tv"), seasons } }, "bob");
+    applyOp(once, { kind: "setSeason", itemId: "other", season: 2 }, "bob");
+    applyOp(once, { kind: "editItem", itemId: "other", fields, date: null, tmdb: tmdbMeta(5, "movie") }, "bob");
+    assert.equal(item(once, "other").season, null);
+  });
+
   test("setStatus sets each status with its date rules", () => {
     let data = makeData();
     item(data, "dune").watchedAt = "2026-01-01";
@@ -403,6 +448,8 @@ describe("applyOp", () => {
       { kind: "react", itemId: "zzz", target: "S", by: "L", reaction: "like", add: true },
       { kind: "editItem", itemId: "zzz", fields, date: null },
       { kind: "setStatus", itemId: "zzz", status: "watched", date: null },
+      { kind: "setSeason", itemId: "zzz", season: 1 },
+      { kind: "setTmdbSeasons", itemId: "zzz", seasons: [{ number: 1, episodes: 8, year: 2020 }] },
       { kind: "deleteItem", itemId: "zzz" },
       { kind: "setCategoryColor", key: "zzz", color: "#fff" },
       { kind: "renameCategory", key: "zzz", label: "x" },
@@ -451,6 +498,9 @@ describe("describeOp", () => {
 
   test("setStatus and batch", () => {
     assert.equal(d({ kind: "setStatus", itemId: "dune", status: "watched", date: null }), 'Set "Dune" status to watched');
+    assert.equal(d({ kind: "setSeason", itemId: "other", season: 3 }), 'Set "Other" season 3');
+    assert.equal(d({ kind: "setSeason", itemId: "other", season: null }), 'Clear "Other" season');
+    assert.equal(d({ kind: "setTmdbSeasons", itemId: "other", seasons: [] }), 'Update "Other" seasons from TMDB');
     assert.equal(
       d({ kind: "batch", ops: [{ kind: "markWatched", itemId: "dune", date: "2026-01-01" }, { kind: "rate", itemId: "dune", person: "S", rating: 5 }] }),
       "Bulk: 2 changes"
@@ -473,7 +523,7 @@ describe("describeOp", () => {
 describe("isOp", () => {
   const kinds = [
     "addItem", "restoreItem", "markWatched", "unmarkWatched", "rate", "setComment", "addReply", "editReply",
-    "deleteReply", "react", "editItem", "setStatus", "deleteItem", "addCategory", "setCategoryColor", "renameCategory", "deleteCategory"
+    "deleteReply", "react", "editItem", "setStatus", "setSeason", "setTmdbSeasons", "deleteItem", "addCategory", "setCategoryColor", "renameCategory", "deleteCategory"
   ];
 
   test("accepts every kind", () => {

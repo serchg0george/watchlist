@@ -3,7 +3,7 @@ import { commitEdit, deleteItem } from "../../actions.js";
 import { STATUS_LABELS } from "../../config.js";
 import { todayStr } from "../../domain/dates.js";
 import { asRecord, isStatus } from "../../domain/guards.js";
-import type { Item, TmdbMetadata, TmdbSelection } from "../../domain/types.js";
+import type { Item, ParsedQuery, TmdbCandidate, TmdbMetadata, TmdbSeason, TmdbSelection } from "../../domain/types.js";
 import { clearDraftAfterSave, draftKey, readDraft, writeDraft } from "../../state/saving.js";
 import { getTypes, render, state } from "../../state/store.js";
 import { showToast } from "../../state/toast.js";
@@ -38,6 +38,17 @@ function parsePendingTmdb(raw: unknown): TmdbMetadata | null {
   const tmdb = asRecord(raw);
   if (!tmdb || typeof tmdb.id !== "number" || !Number.isSafeInteger(tmdb.id) || tmdb.id <= 0) return null;
   if (tmdb.mediaType !== "movie" && tmdb.mediaType !== "tv") return null;
+  let seasons: TmdbSeason[] | undefined;
+  if (tmdb.mediaType === "tv" && Array.isArray(tmdb.seasons)) {
+    seasons = [];
+    for (const entry of tmdb.seasons) {
+      const s = asRecord(entry);
+      if (!s || typeof s.number !== "number" || !Number.isInteger(s.number) || s.number < 1) continue;
+      const episodes = typeof s.episodes === "number" && Number.isInteger(s.episodes) && s.episodes >= 0 ? s.episodes : 0;
+      const year = s.year === null || (typeof s.year === "number" && Number.isInteger(s.year)) ? s.year : null;
+      seasons.push({ number: s.number, episodes, year });
+    }
+  }
   return {
     id: tmdb.id,
     mediaType: tmdb.mediaType,
@@ -46,7 +57,8 @@ function parsePendingTmdb(raw: unknown): TmdbMetadata | null {
     overview: String(tmdb.overview || ""),
     posterPath: WatchlistTMDB.safePoster(tmdb.posterPath),
     runtime: typeof tmdb.runtime === "number" && Number.isInteger(tmdb.runtime) ? tmdb.runtime : null,
-    ...(typeof tmdb.imdbId === "string" && /^tt\d+$/.test(tmdb.imdbId) ? { imdbId: tmdb.imdbId } : {})
+    ...(typeof tmdb.imdbId === "string" && /^tt\d+$/.test(tmdb.imdbId) ? { imdbId: tmdb.imdbId } : {}),
+    ...(seasons ? { seasons } : {})
   };
 }
 
@@ -85,7 +97,9 @@ export function Editor({ item }: { item: Item }) {
   const key = draftKey("item", item.id);
   const [fields, setFields] = useState(() => initialFields(item, key));
   const [preview, setPreview] = useState<TmdbSelection | null>(null);
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState("");
+  const [results, setResults] = useState<TmdbCandidate[] | null>(null);
+  const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
   const [posterFailed, setPosterFailed] = useState(false);
   const dateInput = useRef<HTMLInputElement>(null);
@@ -103,7 +117,8 @@ export function Editor({ item }: { item: Item }) {
     writeDraft(key, next);
   };
 
-  const loadTmdb = async (): Promise<void> => {
+  // One request at a time: a new one aborts the previous; 12 s timeout; aborted on unmount.
+  const runTmdb = async (label: string, work: (signal: AbortSignal, current: () => boolean) => Promise<void>): Promise<void> => {
     const prev = controllerRef.current;
     controllerRef.current = null;
     prev?.abort();
@@ -111,13 +126,11 @@ export function Editor({ item }: { item: Item }) {
     controllerRef.current = controller;
     let timedOut = false;
     const timer = setTimeout(() => { timedOut = true; controller.abort(); }, 12000);
-    setLoading(true);
+    setLoading(label);
     setError("");
+    setNotice("");
     try {
-      const selection = await WatchlistTMDB.lookup(fields.tmdbUrl, controller.signal);
-      if (controllerRef.current !== controller) return;
-      setPreview(selection);
-      setPosterFailed(false);
+      await work(controller.signal, () => controllerRef.current === controller);
     } catch (err) {
       if (controllerRef.current !== controller) return;
       setPreview(null);
@@ -130,9 +143,46 @@ export function Editor({ item }: { item: Item }) {
       clearTimeout(timer);
       if (controllerRef.current === controller) {
         controllerRef.current = null;
-        setLoading(false);
+        setLoading("");
       }
     }
+  };
+
+  const showSelection = (selection: TmdbSelection): void => {
+    setPreview(selection);
+    setPosterFailed(false);
+  };
+
+  // A TMDB / IMDb link goes straight to the preview; anything else is a title search with a result list.
+  const findTmdb = async (): Promise<void> => {
+    let parsed: ParsedQuery;
+    try { parsed = WatchlistTMDB.parseQuery(fields.tmdbUrl); }
+    catch (err) { setError(err instanceof Error ? err.message : String(err)); return; }
+    setResults(null);
+    await runTmdb(
+      "query" in parsed ? "Ищу в TMDB…" : "Загружаю подробности…",
+      async (signal, current) => {
+      if ("query" in parsed) {
+        const found = await WatchlistTMDB.search(parsed.query, signal);
+        if (!current()) return;
+        setPreview(null);
+        setResults(found);
+        setNotice(found.length ? `Найдено: ${found.length}. Выберите нужный вариант.` : "Ничего не найдено. Попробуйте оригинальное название или добавьте вручную.");
+        return;
+      }
+      const selection = await WatchlistTMDB.lookup(fields.tmdbUrl, signal);
+      if (!current()) return;
+      showSelection(selection);
+    });
+  };
+
+  const pickResult = async (candidate: TmdbCandidate): Promise<void> => {
+    await runTmdb("Загружаю подробности…", async (signal, current) => {
+      const selection = await WatchlistTMDB.lookup(`https://www.themoviedb.org/${candidate.mediaType}/${candidate.id}`, signal);
+      if (!current()) return;
+      setNotice("");
+      showSelection(selection);
+    });
   };
 
   const duplicate = preview
@@ -150,7 +200,9 @@ export function Editor({ item }: { item: Item }) {
       pendingTmdb: preview.tmdb
     });
     setPreview(null);
+    setResults(null);
     setError("");
+    setNotice("");
   };
 
   const dateKey = dateKeyFor(fields.status);
@@ -189,18 +241,44 @@ export function Editor({ item }: { item: Item }) {
           <input
             type="text"
             className="edit-tmdb-url"
-            placeholder="Ссылка TMDB / IMDb"
-            aria-label="Ссылка TMDB / IMDb"
+            placeholder="Название или ссылка TMDB / IMDb"
+            aria-label="Название или ссылка TMDB / IMDb"
             value={fields.tmdbUrl}
-            onChange={(e) => { update({ tmdbUrl: e.target.value }); setError(""); }}
-            onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); void loadTmdb(); } }}
+            onChange={(e) => { update({ tmdbUrl: e.target.value }); setError(""); setNotice(""); setResults(null); }}
+            onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); void findTmdb(); } }}
           />
-          <button type="button" className="btn" disabled={loading} onClick={() => { void loadTmdb(); }}>Загрузить</button>
+          <button type="button" className="btn" disabled={!!loading} onClick={() => { void findTmdb(); }}>Найти</button>
         </div>
-        {(error || loading || fields.pendingTmdb) && (
+        {(error || loading || notice || fields.pendingTmdb) && (
           <p className={error ? "add-hint error" : "add-hint"} role={error ? "alert" : "status"}>
-            {error || (loading ? "Загружаю подробности…" : "Данные TMDB будут применены при сохранении.")}
+            {error || loading || notice || "Данные TMDB будут применены при сохранении."}
           </p>
+        )}
+        {results && results.length > 0 && !preview && (
+          <div className="tmdb-results" aria-label="Результаты поиска">
+            {results.map((c) => {
+              const poster = WatchlistTMDB.safePoster(c.posterPath);
+              const year = c.year ? String(c.year) : "";
+              return (
+                <button
+                  key={`${c.mediaType}-${c.id}`}
+                  type="button"
+                  className="tmdb-result"
+                  aria-label={`Выбрать: ${c.title}${year ? ` (${year})` : ""}`}
+                  disabled={!!loading}
+                  onClick={() => { void pickResult(c); }}
+                >
+                  {poster
+                    ? <img className="tmdb-poster" src={`https://image.tmdb.org/t/p/w185${poster}`} alt="" loading="lazy" width={92} height={138} />
+                    : <span className="tmdb-poster tmdb-no-poster">Нет постера</span>}
+                  <span className="tmdb-result-copy">
+                    <strong>{c.title}</strong>
+                    <small>{[c.mediaType === "movie" ? "Фильм" : "Сериал", year].filter(Boolean).join(" · ")}</small>
+                  </span>
+                </button>
+              );
+            })}
+          </div>
         )}
         {preview && (
           <div className="tmdb-preview">
@@ -217,7 +295,7 @@ export function Editor({ item }: { item: Item }) {
               {preview.genres.length > 0 && <p>{preview.genres.join(" · ")}</p>}
               {duplicate && <p className="add-hint">Уже в списке: «{duplicate.title}»</p>}
               <div className="tmdb-preview-actions">
-                <button type="button" className="btn btn-primary" disabled={!!duplicate || loading} onClick={applyPreview}>Применить</button>
+                <button type="button" className="btn btn-primary" disabled={!!duplicate || !!loading} onClick={applyPreview}>Применить</button>
                 <button type="button" className="btn" onClick={() => setPreview(null)}>Отмена</button>
               </div>
             </div>

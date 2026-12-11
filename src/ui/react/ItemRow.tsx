@@ -1,9 +1,10 @@
-import { useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { CSSProperties, ReactNode } from "react";
-import { closeEditors, rateItem, setStatus, toggleWatched } from "../../actions.js";
+import { closeEditors, rateItem, setSeason, setStatus, setTmdbSeasons, toggleWatched } from "../../actions.js";
 import { PEOPLE, STATUSES, STATUS_LABELS } from "../../config.js";
-import type { Item, Status } from "../../domain/types.js";
+import type { Item, Status, TmdbMetadata } from "../../domain/types.js";
 import { collapsedCards, expandedOverviews, getTypeColor, getTypeLabel, openComments, render, selectedIds, state } from "../../state/store.js";
+import { WatchlistTMDB } from "../../tmdb.js";
 import { Comments } from "./Comments.js";
 import { Editor } from "./Editor.js";
 import { Stars } from "./Stars.js";
@@ -37,6 +38,80 @@ function Overview({ item, text, full }: { item: Item; text: string; full: boolea
 function Poster({ path, title }: { path: string; title: string }) {
   const [failed, setFailed] = useState(false);
   return <img className="catalog-poster" src={`https://image.tmdb.org/t/p/w185${path}`} alt={`Постер: ${title}`} loading="lazy" width={92} height={138} hidden={failed} onError={() => setFailed(true)} />;
+}
+
+function SeasonControl({ item, meta, canEdit, selecting }: { item: Item; meta: TmdbMetadata; canEdit: boolean; selecting: boolean }) {
+  const [loading, setLoading] = useState(false);
+  const [hint, setHint] = useState("");
+  const inFlightRef = useRef(false);
+  const emptyRef = useRef(false);
+  const controllerRef = useRef<AbortController | null>(null);
+
+  useEffect(() => () => {
+    const ctrl = controllerRef.current;
+    controllerRef.current = null;
+    ctrl?.abort();
+  }, []);
+
+  const seasons = meta.seasons;
+
+  const loadSeasons = async (): Promise<void> => {
+    if (!canEdit || seasons || emptyRef.current || inFlightRef.current) return;
+    inFlightRef.current = true;
+    const controller = new AbortController();
+    controllerRef.current = controller;
+    setLoading(true);
+    setHint("");
+    try {
+      const selection = await WatchlistTMDB.lookup(`https://www.themoviedb.org/tv/${meta.id}`, controller.signal);
+      if (controllerRef.current !== controller) return;
+      const fetched = selection.tmdb.seasons ?? [];
+      if (fetched.length > 0) setTmdbSeasons(item.id, fetched);
+      else emptyRef.current = true;
+    } catch (err) {
+      if (controllerRef.current !== controller) return;
+      if (err instanceof Error && err.name === "AbortError") return;
+      const msg = err instanceof Error ? err.message : String(err);
+      setHint(msg.includes("Добавьте токен TMDB") ? "Добавьте токен TMDB в ⚙" : msg);
+    } finally {
+      if (controllerRef.current === controller) {
+        controllerRef.current = null;
+        inFlightRef.current = false;
+        setLoading(false);
+      }
+    }
+  };
+
+  const selectedValue = item.season != null && (!seasons || seasons.some((s) => s.number === item.season))
+    ? String(item.season)
+    : "";
+
+  return (
+    <div className="season-row">
+      <select
+        className="season-select"
+        aria-label={`Сезон: ${item.title}`}
+        value={selectedValue}
+        disabled={!canEdit || selecting}
+        onFocus={() => { void loadSeasons(); }}
+        onMouseDown={() => { void loadSeasons(); }}
+        onChange={(e) => {
+          const raw = e.target.value;
+          setSeason(item.id, raw ? Number(raw) : null);
+        }}
+      >
+        <option value="">—</option>
+        {seasons?.map((s) => (
+          <option key={s.number} value={String(s.number)}>{`Сезон ${s.number} из ${seasons.length}`}</option>
+        ))}
+        {!seasons && item.season != null && (
+          <option value={String(item.season)}>{`Сезон ${item.season}`}</option>
+        )}
+      </select>
+      {loading && <span className="add-hint">Загружаю сезоны…</span>}
+      {!loading && hint && <span className="add-hint">{hint}</span>}
+    </div>
+  );
 }
 
 export function ItemRow({ item }: { item: Item }) {
@@ -91,6 +166,9 @@ export function ItemRow({ item }: { item: Item }) {
         </div>
       </div>
     );
+    if (meta.mediaType === "tv") {
+      body.push(<SeasonControl key="season" item={item} meta={meta} canEdit={canEdit} selecting={selecting} />);
+    }
   }
   const finishedAt = item.status === "dropped" ? item.droppedAt : item.status === "watched" ? item.watchedAt : null;
   if (finishedAt) head.push(<span key="date" className="item-date">{`${item.status === "dropped" ? "Брошено" : "Просмотрено"}: ${finishedAt.split("-").reverse().join(".")}`}</span>);
