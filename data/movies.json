@@ -1128,7 +1128,7 @@
     },
     {
       "id": "temnaya-materiya",
-      "title": "Тёмная материя",
+      "title": "Темная материя",
       "type": "series",
       "status": "dropped",
       "ratings": {
@@ -1142,15 +1142,24 @@
       "note": "скип",
       "addedAt": "2026-11-15",
       "watchedAt": "2026-11-15",
-      "updatedBy": "panilubov-bit",
+      "updatedBy": "serchg0george",
       "replies": [],
       "reactions": {},
       "genres": [
-        "фантастика",
-        "триллер",
-        "приключения"
+        "НФ и Фэнтези",
+        "драма"
       ],
-      "droppedAt": null
+      "droppedAt": null,
+      "tmdb": {
+        "id": 196322,
+        "mediaType": "tv",
+        "originalTitle": "Dark Matter",
+        "year": 2024,
+        "overview": "Физик Джейсон Дессен из Чикаго оказывается в альтернативной версии свой жизни. Чтобы вернуться к своей семье, он должен будет пройти через ряд параллельных реальностей и столкнуться с альтернативной версией самого себя.",
+        "posterPath": "/5xPnvJmV3MbWZ4QAt1SNOFgx67x.jpg",
+        "runtime": null,
+        "imdbId": "tt19231492"
+      }
     },
     {
       "id": "vechnost",
