@@ -1778,7 +1778,10 @@
             "year": 2025
           }
         ]
-      }
+      },
+      "watchedSeasons": [
+        1
+      ]
     },
     {
       "id": "karatel",
