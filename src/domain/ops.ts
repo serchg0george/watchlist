@@ -8,7 +8,7 @@ import { DEFAULT_TYPES, REACTION_KINDS } from "../config.js";
 import { isPerson } from "./guards.js";
 import { commentAuthor } from "./items.js";
 import { normalizeGenres } from "./normalize.js";
-import type { CategoryType, Item, Person, ReactionKind, Reply, Status, WatchlistData } from "./types.js";
+import type { CategoryType, Item, Person, ReactionKind, Reply, Status, TmdbMetadata, WatchlistData } from "./types.js";
 
 export type DateField = "watchedAt" | "droppedAt";
 
@@ -31,7 +31,7 @@ export type Op =
   | { kind: "editReply"; itemId: string; replyId: string; by: Person; text: string; editedAt: string }
   | { kind: "deleteReply"; itemId: string; replyId: string; by: Person }
   | { kind: "react"; itemId: string; target: string; by: Person; reaction: ReactionKind; add: boolean }
-  | { kind: "editItem"; itemId: string; fields: ItemFields; date: { field: DateField; value: string } | null; at?: string }
+  | { kind: "editItem"; itemId: string; fields: ItemFields; date: { field: DateField; value: string } | null; at?: string; tmdb?: TmdbMetadata }
   | { kind: "setStatus"; itemId: string; status: Status; date: string | null; at?: string }
   | { kind: "batch"; ops: Exclude<Op, { kind: "batch" }>[] }
   | { kind: "deleteItem"; itemId: string }
@@ -166,6 +166,12 @@ export function applyOp(data: WatchlistData, op: Op, login: string): void {
       it.note = op.fields.note;
       it.genres = normalizeGenres(op.fields.genres);
       if (op.date) it[op.date.field] = op.date.value;
+      // tmdb metadata is only refreshed when no other item already owns that tmdb id+mediaType.
+      if (op.tmdb) {
+        const meta: TmdbMetadata = op.tmdb;
+        const taken = data.items.some((e) => e.id !== it.id && e.tmdb?.id === meta.id && e.tmdb?.mediaType === meta.mediaType);
+        if (!taken) it.tmdb = copy(meta);
+      }
       it.updatedBy = login;
       return;
     }
@@ -245,7 +251,7 @@ export function describeOp(op: Op, data: WatchlistData): string {
     case "react": return op.add
       ? `Add ${op.reaction} reaction to ${target(op.target)} on "${title(op.itemId)}" as ${op.by}`
       : `Remove ${op.reaction} reaction from ${target(op.target)} on "${title(op.itemId)}" as ${op.by}`;
-    case "editItem": return `Edit "${op.fields.title}"`;
+    case "editItem": return op.tmdb ? `Update "${op.fields.title}" from TMDB` : `Edit "${op.fields.title}"`;
     case "setStatus": return `Set "${title(op.itemId)}" status to ${op.status}`;
     case "batch": {
       const kinds = new Set(op.ops.map((o) => o.kind));

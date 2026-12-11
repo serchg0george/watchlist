@@ -3,7 +3,7 @@ import { describe, test } from "node:test";
 import { applyOp, describeOp, isOp } from "../src/domain/ops.js";
 import type { ItemFields, Op } from "../src/domain/ops.js";
 import { normalize } from "../src/domain/normalize.js";
-import type { Item, WatchlistData } from "../src/domain/types.js";
+import type { Item, TmdbMetadata, WatchlistData } from "../src/domain/types.js";
 
 const clone = <T>(value: T): T => JSON.parse(JSON.stringify(value)) as T;
 
@@ -40,6 +40,10 @@ function applyTwice(op: Op, login = "bob"): { once: WatchlistData; twice: Watchl
 }
 
 const fields: ItemFields = { title: "Dune 2", type: "series", status: "watching", note: "n", genres: ["Drama", "drama", " Sci-Fi "] };
+
+const tmdbMeta = (id: number, mediaType: "movie" | "tv", year: number | null = 2026): TmdbMetadata => ({
+  id, mediaType, originalTitle: "Orig", year, overview: "", posterPath: null, runtime: 120
+});
 
 describe("applyOp", () => {
   test("addItem puts the item first and copies it", () => {
@@ -246,6 +250,56 @@ describe("applyOp", () => {
     assert.equal(item(data, "dune").droppedAt, "2026-02-02");
   });
 
+  test("editItem with tmdb writes a copy and leaves other fields untouched, idempotent", () => {
+    const data = makeData();
+    const before = clone(item(data, "dune"));
+    const op: Op = { kind: "editItem", itemId: "dune", fields, date: null, tmdb: tmdbMeta(999, "movie") };
+    applyOp(data, op, "bob");
+    const it = item(data, "dune");
+    assert.deepEqual(it.tmdb, tmdbMeta(999, "movie"));
+    assert.ok(it.tmdb !== op.tmdb);
+    assert.deepEqual(it.ratings, before.ratings);
+    assert.deepEqual(it.comments, before.comments);
+    assert.deepEqual(it.replies, before.replies);
+    assert.deepEqual(it.reactions, before.reactions);
+    assert.equal(it.addedAt, before.addedAt);
+    assert.equal(it.watchedAt, before.watchedAt);
+    assert.equal(it.droppedAt, before.droppedAt);
+    const { once, twice } = applyTwice(op);
+    assert.deepEqual(item(twice, "dune").tmdb, tmdbMeta(999, "movie"));
+    assert.deepEqual(twice, once);
+  });
+
+  test("editItem with tmdb matching the item's own tmdb updates it", () => {
+    const data = makeData();
+    applyOp(data, { kind: "editItem", itemId: "dune", fields, date: null, tmdb: tmdbMeta(999, "movie") }, "bob");
+    assert.deepEqual(item(data, "dune").tmdb, tmdbMeta(999, "movie"));
+    const refreshed = tmdbMeta(999, "movie", 2027);
+    applyOp(data, { kind: "editItem", itemId: "dune", fields, date: null, tmdb: refreshed }, "bob");
+    assert.deepEqual(item(data, "dune").tmdb, refreshed);
+  });
+
+  test("editItem with tmdb matching another item does not write it, a different mediaType does", () => {
+    const data = makeData();
+    // "other" already carries tmdb id 5 / tv, so dune must not take it.
+    applyOp(data, { kind: "editItem", itemId: "dune", fields, date: null, tmdb: tmdbMeta(5, "tv") }, "bob");
+    assert.equal(item(data, "dune").tmdb, undefined);
+    // The same id with a different mediaType is a different key and does write.
+    applyOp(data, { kind: "editItem", itemId: "dune", fields, date: null, tmdb: tmdbMeta(5, "movie") }, "bob");
+    assert.equal(item(data, "dune").tmdb?.id, 5);
+    assert.equal(item(data, "dune").tmdb?.mediaType, "movie");
+    // The item's own tmdb is never treated as taken by another item.
+    applyOp(data, { kind: "editItem", itemId: "dune", fields, date: null, tmdb: tmdbMeta(5, "movie") }, "bob");
+    assert.deepEqual(item(data, "dune").tmdb, tmdbMeta(5, "movie"));
+  });
+
+  test("editItem without tmdb keeps an existing tmdb", () => {
+    const data = makeData();
+    const before = clone(item(data, "other").tmdb);
+    applyOp(data, { kind: "editItem", itemId: "other", fields, date: null }, "bob");
+    assert.deepEqual(item(data, "other").tmdb, before);
+  });
+
   test("setStatus sets each status with its date rules", () => {
     let data = makeData();
     item(data, "dune").watchedAt = "2026-01-01";
@@ -374,6 +428,7 @@ describe("describeOp", () => {
     assert.equal(d({ kind: "markWatched", itemId: "dune", date: "2026-01-01" }), 'Mark "Dune" watched');
     assert.equal(d({ kind: "unmarkWatched", itemId: "dune" }), 'Edit "Dune"');
     assert.equal(d({ kind: "editItem", itemId: "dune", fields, date: null }), 'Edit "Dune 2"');
+    assert.equal(d({ kind: "editItem", itemId: "dune", fields, date: null, tmdb: tmdbMeta(999, "movie") }), 'Update "Dune 2" from TMDB');
     assert.equal(d({ kind: "deleteItem", itemId: "dune" }), 'Delete "Dune"');
     assert.equal(d({ kind: "deleteItem", itemId: "gone" }), 'Delete ""');
   });
