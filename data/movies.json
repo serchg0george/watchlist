@@ -1291,7 +1291,12 @@
             "year": 2025
           }
         ]
-      }
+      },
+      "watchedSeasons": [
+        1,
+        2,
+        3
+      ]
     },
     {
       "id": "menshova-greciya",
