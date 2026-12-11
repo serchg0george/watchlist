@@ -578,7 +578,7 @@
       "id": "7933933f-c811-45e8-9c99-af7ee33762a5",
       "title": "Лёгкое поведение",
       "type": "movie",
-      "status": "watching",
+      "status": "watched",
       "ratings": {
         "S": null,
         "L": null
@@ -595,7 +595,7 @@
       ],
       "note": "",
       "addedAt": "2026-11-21",
-      "watchedAt": null,
+      "watchedAt": "2026-12-11",
       "droppedAt": null,
       "updatedBy": "serchg0george",
       "tmdb": {
@@ -608,7 +608,7 @@
         "runtime": 93,
         "imdbId": "tt0808244"
       },
-      "statusAt": "2026-12-11T18:34:20.344Z"
+      "statusAt": "2026-12-11T20:35:55.408Z"
     },
     {
       "id": "8cefc48f-fe0e-4fdc-91e6-69260eeffa3f",
