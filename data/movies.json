@@ -1495,14 +1495,26 @@
       "note": "офлайн",
       "addedAt": "2026-11-15",
       "watchedAt": "2026-11-15",
-      "updatedBy": "panilubov-bit",
+      "updatedBy": "serchg0george",
       "replies": [],
       "reactions": {},
       "genres": [
+        "семейный",
+        "мультфильм",
         "комедия",
         "фэнтези"
       ],
-      "droppedAt": null
+      "droppedAt": null,
+      "tmdb": {
+        "id": 481084,
+        "mediaType": "movie",
+        "originalTitle": "The Addams Family",
+        "year": 2019,
+        "overview": "Папа любит долгие прогулки в ненастную погоду. Мама считает, что чёрный цвет самый яркий. У детей кладбище — любимая площадка для игр. Бабушка выпивает пару капель яда перед сном. Вы всё ещё думаете, что ваши родственники странные? Знакомьтесь — семейка Аддамс.",
+        "posterPath": "/5VedqwpMlZHyYtn5OHnFH3Gv1B3.jpg",
+        "runtime": 87,
+        "imdbId": "tt1620981"
+      }
     },
     {
       "id": "mulan",
