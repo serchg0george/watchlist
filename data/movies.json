@@ -1222,7 +1222,7 @@
     },
     {
       "id": "chernoe-zerkalo",
-      "title": "Чёрное зеркало",
+      "title": "Черное зеркало",
       "type": "series",
       "status": "watching",
       "ratings": {
@@ -1236,15 +1236,62 @@
       "note": "",
       "addedAt": "2026-11-15",
       "watchedAt": null,
-      "updatedBy": "",
+      "updatedBy": "serchg0george",
       "replies": [],
       "reactions": {},
       "genres": [
-        "фантастика",
-        "триллер",
-        "драма"
+        "НФ и Фэнтези",
+        "драма",
+        "детектив"
       ],
-      "droppedAt": null
+      "droppedAt": null,
+      "tmdb": {
+        "id": 42009,
+        "mediaType": "tv",
+        "originalTitle": "Black Mirror",
+        "year": 2011,
+        "overview": "В захватывающем сериале-антологии зрителей ожидают истории с совершенно неожиданными поворотами: о худших человеческих качествах, великих инновациях и многом другом.",
+        "posterPath": "/usjxU1cyXk9FDVCJFwIT01iCLty.jpg",
+        "runtime": null,
+        "imdbId": "tt2085059",
+        "seasons": [
+          {
+            "number": 1,
+            "episodes": 3,
+            "year": 2011
+          },
+          {
+            "number": 2,
+            "episodes": 4,
+            "year": 2013
+          },
+          {
+            "number": 3,
+            "episodes": 6,
+            "year": 2016
+          },
+          {
+            "number": 4,
+            "episodes": 6,
+            "year": 2017
+          },
+          {
+            "number": 5,
+            "episodes": 3,
+            "year": 2019
+          },
+          {
+            "number": 6,
+            "episodes": 5,
+            "year": 2023
+          },
+          {
+            "number": 7,
+            "episodes": 6,
+            "year": 2025
+          }
+        ]
+      }
     },
     {
       "id": "menshova-greciya",
