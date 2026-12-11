@@ -542,7 +542,7 @@
       "id": "7933933f-c811-45e8-9c99-af7ee33762a5",
       "title": "Лёгкое поведение",
       "type": "movie",
-      "status": "planned",
+      "status": "watching",
       "ratings": {
         "S": null,
         "L": null
@@ -571,7 +571,8 @@
         "posterPath": "/fqUOV889xc3M50r2KN50yLERa5Z.jpg",
         "runtime": 93,
         "imdbId": "tt0808244"
-      }
+      },
+      "statusAt": "2026-12-11T18:34:20.344Z"
     },
     {
       "id": "8cefc48f-fe0e-4fdc-91e6-69260eeffa3f",
