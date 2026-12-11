@@ -430,7 +430,7 @@
       "id": "b59b798e-89a8-49e0-a7c4-14f09aca9df0",
       "title": "Тед Лассо",
       "type": "series",
-      "status": "watching",
+      "status": "dropped",
       "ratings": {
         "S": null,
         "L": null
@@ -448,7 +448,7 @@
       "note": "",
       "addedAt": "2026-11-25",
       "watchedAt": null,
-      "droppedAt": null,
+      "droppedAt": "2026-12-11",
       "updatedBy": "serchg0george",
       "tmdb": {
         "id": 97546,
@@ -482,7 +482,7 @@
           }
         ]
       },
-      "statusAt": "2026-11-25T21:25:25.986Z",
+      "statusAt": "2026-12-11T17:12:41.817Z",
       "watchedSeasons": [
         1
       ]
