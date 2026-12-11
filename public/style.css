@@ -1165,7 +1165,7 @@ body.selecting .toast { bottom: calc(84px + env(safe-area-inset-bottom, 0px)); }
 
 @media (min-width: 640px) {
   .editor-grid { grid-template-columns: 1fr 1fr; }
-  .editor-grid .edit-title, .editor-grid .edit-note, .editor-grid .edit-tmdb-row, .editor-grid .add-hint, .editor-grid .tmdb-preview { grid-column: 1 / -1; }
+  .editor-grid .edit-title, .editor-grid .edit-note, .editor-grid .edit-tmdb-row, .editor-grid .add-hint, .editor-grid .tmdb-preview, .editor-grid .tmdb-results { grid-column: 1 / -1; }
 }
 
 /* ===== Catalog search and compact cards ===== */

@@ -80,6 +80,14 @@ export interface TmdbSelection {
   genres: string[];
 }
 
+export interface TmdbCandidate {
+  id: number;
+  mediaType: MediaType;
+  title: string;
+  year: number | null;
+  posterPath: string | null;
+}
+
 export interface TmdbItemMetadata {
   tmdb?: TmdbMetadata;
   genres?: string[];
@@ -102,6 +110,7 @@ export interface WatchlistTMDBApi {
   parseQuery: (value: string) => ParsedQuery;
   asMetadata: (raw: unknown, mediaType: MediaType) => TmdbSelection;
   lookup: (link: string, signal?: AbortSignal) => Promise<TmdbSelection>;
+  search: (query: string, signal?: AbortSignal) => Promise<TmdbCandidate[]>;
   safePoster: (path: unknown) => string | null;
   acknowledgeSave: () => void;
 }
