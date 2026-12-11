@@ -462,7 +462,13 @@
           "at": "2026-11-24T21:50:16.362Z"
         }
       ],
-      "reactions": {},
+      "reactions": {
+        "L": {
+          "S": [
+            "heart"
+          ]
+        }
+      },
       "genres": [
         "фантастика",
         "боевик",
@@ -472,7 +478,7 @@
       "addedAt": "2026-11-20",
       "watchedAt": "2026-12-06",
       "droppedAt": null,
-      "updatedBy": "panilubov-bit",
+      "updatedBy": "serchg0george",
       "tmdb": {
         "id": 1300968,
         "mediaType": "movie",
