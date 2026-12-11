@@ -138,19 +138,29 @@ describe("validateData seasons", () => {
   ];
   const tvTmdb = { id: 10, mediaType: "tv", originalTitle: "Show", year: 2020, overview: "", posterPath: null, runtime: 45, seasons };
 
-  test("null, absent, or integer 1..seasons.length pass", () => {
+  test("absent, empty or sorted unique existing watchedSeasons pass", () => {
     assert.deepEqual(validateData(doc(item({ tmdb: tvTmdb }))), { errors: [], warnings: [] });
-    assert.deepEqual(validateData(doc(item({ tmdb: tvTmdb, season: null }))), { errors: [], warnings: [] });
-    assert.deepEqual(validateData(doc(item({ tmdb: tvTmdb, season: 1 }))), { errors: [], warnings: [] });
-    assert.deepEqual(validateData(doc(item({ tmdb: tvTmdb, season: 2 }))), { errors: [], warnings: [] });
+    assert.deepEqual(validateData(doc(item({ tmdb: tvTmdb, watchedSeasons: [] }))), { errors: [], warnings: [] });
+    assert.deepEqual(validateData(doc(item({ tmdb: tvTmdb, watchedSeasons: [2] }))), { errors: [], warnings: [] });
+    assert.deepEqual(validateData(doc(item({ tmdb: tvTmdb, watchedSeasons: [1, 2] }))), { errors: [], warnings: [] });
   });
 
-  test("rejects out-of-range, non-integer, missing seasons, and malformed tmdb.seasons", () => {
-    for (const bad of [0, -1, 1.5, "1", 3]) {
-      assert.ok(errorsOf(doc(item({ tmdb: tvTmdb, season: bad }))).some((e) => e.includes("season")), String(bad));
+  test("rejects unknown, non-integer, unsorted or duplicate watchedSeasons and non-tv owners", () => {
+    for (const bad of [[0], [-1], [1.5], ["1"], [3], [2, 1], [1, 1]]) {
+      assert.ok(errorsOf(doc(item({ tmdb: tvTmdb, watchedSeasons: bad }))).some((e) => e.includes("watchedSeasons")), JSON.stringify(bad));
     }
-    assert.ok(errorsOf(doc(item({ season: 1 }))).some((e) => e.includes("tmdb.seasons")));
+    assert.ok(errorsOf(doc(item({ tmdb: tvTmdb, watchedSeasons: "1" }))).some((e) => e.includes("watchedSeasons")));
+    assert.ok(errorsOf(doc(item({ watchedSeasons: [1] }))).some((e) => e.includes("without tv tmdb.seasons")));
+    assert.ok(errorsOf(doc(item({ tmdb: { ...tvTmdb, mediaType: "movie" }, watchedSeasons: [1] }))).some((e) => e.includes("without tv tmdb.seasons")));
     assert.ok(errorsOf(doc(item({ tmdb: { ...tvTmdb, seasons: "bad" } }))).some((e) => e.includes("tmdb.seasons")));
     assert.ok(errorsOf(doc(item({ tmdb: { ...tvTmdb, seasons: [{ number: 0, episodes: 5, year: 2020 }] } }))).some((e) => e.includes("tmdb.seasons[0].number")));
+  });
+
+  test("legacy season is dropped by normalize: null is silent, a number only warns", () => {
+    assert.deepEqual(validateData(doc(item({ tmdb: tvTmdb, season: null }))), { errors: [], warnings: [] });
+    const res = validateData(doc(item({ tmdb: tvTmdb, season: 2 })));
+    assert.deepEqual(res.errors, []);
+    assert.equal(res.warnings.length, 1);
+    assert.ok(res.warnings[0]!.includes("legacy season"));
   });
 });

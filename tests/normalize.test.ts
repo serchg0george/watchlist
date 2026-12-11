@@ -71,3 +71,18 @@ describe("normalize statusAt", () => {
     assert.deepEqual(normalize(clone(data)), data);
   });
 });
+
+describe("normalize seasons", () => {
+  test("drops the legacy season field and cleans watchedSeasons, stays idempotent", () => {
+    const data = normalize({ items: [
+      { id: "a", title: "A", season: 2 },
+      { id: "b", title: "B", season: null, watchedSeasons: [3, 1, 3, 0, 1.5, "2"] },
+      { id: "c", title: "C", watchedSeasons: "1" }
+    ] });
+    assert.ok(!("season" in (data.items[0] as object)));
+    assert.ok(!("season" in (data.items[1] as object)));
+    assert.deepEqual(data.items[1]?.watchedSeasons, [1, 3]);
+    assert.ok(!("watchedSeasons" in (data.items[2] as object)));
+    assert.deepEqual(normalize(clone(data)), data);
+  });
+});

@@ -107,19 +107,29 @@ export function validateData(raw: unknown): ValidationResult {
       }
     }
     if (item.season !== undefined && item.season !== null) {
-      if (typeof item.season !== "number" || !Number.isInteger(item.season) || item.season < 1) {
-        errors.push(`${at}: season ${JSON.stringify(item.season)} must be a positive integer.`);
+      warnings.push(`${at}: legacy season ${JSON.stringify(item.season)} is ignored and dropped on the next save.`);
+    }
+    if (item.watchedSeasons !== undefined) {
+      const ws = item.watchedSeasons;
+      if (!Array.isArray(ws)) {
+        errors.push(`${at}: watchedSeasons is not an array.`);
       } else if (tmdb?.mediaType !== "tv" || !Array.isArray(seasonsRaw)) {
-        errors.push(`${at}: season ${JSON.stringify(item.season)} is set without tv tmdb.seasons.`);
-      } else if (!seasonsRaw.some((s) => asRecord(s)?.number === item.season)) {
-        errors.push(`${at}: season ${item.season} is not in tmdb.seasons.`);
+        errors.push(`${at}: watchedSeasons is set without tv tmdb.seasons.`);
+      } else {
+        const known = new Set(seasonsRaw.map((s) => asRecord(s)?.number));
+        ws.forEach((n, i) => {
+          if (typeof n !== "number" || !Number.isInteger(n) || n < 1) errors.push(`${at}: watchedSeasons[${i}] ${JSON.stringify(n)} must be a positive integer.`);
+          else if (!known.has(n)) errors.push(`${at}: watchedSeasons[${i}] ${n} is not in tmdb.seasons.`);
+          const prev = ws[i - 1];
+          if (i > 0 && typeof prev === "number" && typeof n === "number" && n <= prev) errors.push(`${at}: watchedSeasons must be sorted without duplicates.`);
+        });
       }
     }
 
     const normalized = once.items[index];
     if (normalized) {
       for (const key of Object.keys(item)) {
-        if (key !== "statusAt" && !(key in normalized)) errors.push(`${at}: normalize drops key "${key}".`);
+        if (key !== "statusAt" && key !== "season" && !(key in normalized)) errors.push(`${at}: normalize drops key "${key}".`);
       }
     }
     if (typeof item.type === "string" && !typeKeys.has(item.type.trim())) {

@@ -47,44 +47,48 @@ describe("ItemRow", () => {
     expect(container.querySelector(".card-toggle")).toBeNull();
   });
 
-  test("tv card renders season select and changes/clears season without duplicate ops", () => {
+  test("tv card shows one toggle button per season; watched seasons are pressed and independent", () => {
     seed([
-      { id: "tv1", title: "Сериал", type: "series", status: "watching", tmdb: tvTmdb, season: 2 },
+      { id: "tv1", title: "Сериал", type: "series", status: "dropped", tmdb: tvTmdb, watchedSeasons: [2] },
       { id: "m1", title: "Фильм", type: "movie", status: "watching", tmdb }
     ], { token: "t", login: "serchg0george", person: "S" });
 
     const enqueueSpy = vi.spyOn(saves, "enqueue").mockImplementation(() => {});
-    const { unmount } = renderLive(() => <ItemRow item={state.data!.items[0]!} />);
+    const { container, unmount } = renderLive(() => <ItemRow item={state.data!.items[0]!} />);
 
-    const select = screen.getByLabelText("Сезон: Сериал") as HTMLSelectElement;
-    expect(select.value).toBe("2");
-    expect([...select.options].map((o) => o.textContent)).toEqual(["—", "Сезон 1 из 3", "Сезон 2 из 3", "Сезон 3 из 3"]);
+    expect(container.querySelector("select")).toBeNull();
+    const group = screen.getByRole("group", { name: "Просмотренные сезоны: Сериал" });
+    const buttons = [...group.querySelectorAll("button")];
+    expect(buttons.map((b) => b.textContent)).toEqual(["Сезон 1", "✓Сезон 2", "Сезон 3"]);
+    expect(buttons.map((b) => b.getAttribute("aria-pressed"))).toEqual(["false", "true", "false"]);
+    expect(buttons[1]!.classList.contains("watched")).toBe(true);
+    expect(buttons[0]!.title).toBe("Серий: 10 · 2020");
 
-    // Selecting the same value creates no op.
-    fireEvent.change(select, { target: { value: "2" } });
-    expect(enqueueSpy).toHaveBeenCalledTimes(0);
-
-    // Changing to season 3 creates setSeason op.
-    fireEvent.change(select, { target: { value: "3" } });
+    // Season 3 can be watched without season 1.
+    fireEvent.click(screen.getByRole("button", { name: "Сезон 3" }));
+    expect(state.data!.items[0]!.watchedSeasons).toEqual([2, 3]);
     expect(enqueueSpy).toHaveBeenCalledTimes(1);
-    expect(state.data!.items[0]!.season).toBe(3);
+    expect(enqueueSpy.mock.calls[0]![0]).toMatchObject({ op: { kind: "setSeasonWatched", itemId: "tv1", season: 3, watched: true } });
 
-    // Clearing to "—" sets season to null.
-    fireEvent.change(select, { target: { value: "" } });
-    expect(enqueueSpy).toHaveBeenCalledTimes(2);
-    expect(state.data!.items[0]!.season).toBeNull();
-
-    // Clearing again when already null creates no op.
-    fireEvent.change(select, { target: { value: "" } });
-    expect(enqueueSpy).toHaveBeenCalledTimes(2);
+    fireEvent.click(screen.getByRole("button", { name: "Сезон 2" }));
+    expect(state.data!.items[0]!.watchedSeasons).toEqual([3]);
+    expect(enqueueSpy.mock.calls[1]![0]).toMatchObject({ op: { kind: "setSeasonWatched", season: 2, watched: false } });
+    expect(screen.getByRole("button", { name: "Сезон 2" }).getAttribute("aria-pressed")).toBe("false");
     unmount();
 
-    // Movie card has no season select.
     renderLive(() => <ItemRow item={state.data!.items[1]!} />);
-    expect(screen.queryByLabelText("Сезон: Фильм")).toBeNull();
+    expect(screen.queryByRole("group", { name: /Просмотренные сезоны/ })).toBeNull();
   });
 
-  test("tv card lazily fetches seasons on first focus/open and populates options", async () => {
+  test("a single-season series still gets its button; read-only visitors see disabled buttons", () => {
+    seed([{ id: "tv1", title: "Мини", type: "series", status: "watched", tmdb: { ...tvTmdb, seasons: [tvSeasons[0]] }, watchedSeasons: [1] }]);
+    renderLive(() => <ItemRow item={state.data!.items[0]!} />);
+    const btn = screen.getByRole("button", { name: "Сезон 1" }) as HTMLButtonElement;
+    expect(btn.getAttribute("aria-pressed")).toBe("true");
+    expect(btn.disabled).toBe(true);
+  });
+
+  test("without seasons: 'Загрузить сезоны' fetches once, saves them and renders buttons", async () => {
     seed([
       { id: "tv1", title: "Без сезонов", type: "series", status: "watching", tmdb: { id: 99, mediaType: "tv", originalTitle: "Show", year: 2021, overview: "", posterPath: null, runtime: 40 } }
     ], { token: "t", login: "serchg0george", person: "S" });
@@ -97,30 +101,23 @@ describe("ItemRow", () => {
     });
 
     renderLive(() => <ItemRow item={state.data!.items[0]!} />);
-    const select = screen.getByLabelText("Сезон: Без сезонов") as HTMLSelectElement;
-    expect([...select.options].map((o) => o.textContent)).toEqual(["—"]);
-
-    fireEvent.focus(select);
-    await waitFor(() => expect([...select.options].map((o) => o.textContent)).toEqual(["—", "Сезон 1 из 2", "Сезон 2 из 2"]));
+    fireEvent.click(screen.getByRole("button", { name: "Загрузить сезоны" }));
+    fireEvent.click(screen.getByRole("button", { name: "Загружаю сезоны…" }));
+    await waitFor(() => expect(screen.getByRole("button", { name: "Сезон 2" })).toBeTruthy());
     expect(lookupSpy).toHaveBeenCalledTimes(1);
     expect(lookupSpy).toHaveBeenCalledWith("https://www.themoviedb.org/tv/99", expect.any(AbortSignal));
     expect(enqueueSpy).toHaveBeenCalledTimes(1);
-
-    // Subsequent focus does not re-fetch or create ops.
-    fireEvent.focus(select);
-    expect(lookupSpy).toHaveBeenCalledTimes(1);
-    expect(enqueueSpy).toHaveBeenCalledTimes(1);
+    expect(enqueueSpy.mock.calls[0]![0]).toMatchObject({ op: { kind: "setTmdbSeasons", itemId: "tv1" } });
+    expect(screen.queryByRole("button", { name: "Загрузить сезоны" })).toBeNull();
   });
 
-  test("missing TMDB token shows hint and empty seasons result creates no op", async () => {
-    seed([
-      { id: "tv1", title: "Шоу", type: "series", status: "watching", tmdb: { id: 100, mediaType: "tv", originalTitle: "Show", year: 2021, overview: "", posterPath: null, runtime: 40 } }
-    ], { token: "t", login: "serchg0george", person: "S" });
+  test("missing TMDB token shows the hint; an empty TMDB result creates no op; no button for visitors", async () => {
+    const show = { id: "tv1", title: "Шоу", type: "series", status: "watching", tmdb: { id: 100, mediaType: "tv", originalTitle: "Show", year: 2021, overview: "", posterPath: null, runtime: 40 } };
+    seed([show], { token: "t", login: "serchg0george", person: "S" });
 
     const enqueueSpy = vi.spyOn(saves, "enqueue").mockImplementation(() => {});
     const { unmount } = renderLive(() => <ItemRow item={state.data!.items[0]!} />);
-    fireEvent.focus(screen.getByLabelText("Сезон: Шоу"));
-
+    fireEvent.click(screen.getByRole("button", { name: "Загрузить сезоны" }));
     await waitFor(() => expect(screen.getByText("Добавьте токен TMDB в ⚙")).toBeTruthy());
     expect(enqueueSpy).toHaveBeenCalledTimes(0);
     unmount();
@@ -130,9 +127,44 @@ describe("ItemRow", () => {
       genres: [],
       tmdb: { id: 100, mediaType: "tv", originalTitle: "Show", year: 2021, overview: "", posterPath: null, runtime: 40, seasons: [] }
     });
-    renderLive(() => <ItemRow item={state.data!.items[0]!} />);
-    fireEvent.mouseDown(screen.getByLabelText("Сезон: Шоу"));
-    await waitFor(() => expect(WatchlistTMDB.lookup).toHaveBeenCalledTimes(1));
+    const second = renderLive(() => <ItemRow item={state.data!.items[0]!} />);
+    fireEvent.click(screen.getByRole("button", { name: "Загрузить сезоны" }));
+    await waitFor(() => expect(screen.getByText("В TMDB у этого сериала нет сезонов.")).toBeTruthy());
     expect(enqueueSpy).toHaveBeenCalledTimes(0);
+    second.unmount();
+
+    seed([show]);
+    renderLive(() => <ItemRow item={state.data!.items[0]!} />);
+    expect(screen.queryByRole("button", { name: "Загрузить сезоны" })).toBeNull();
+  });
+
+  test("auto-loads seasons once when the card scrolls into view, without retrying a failure", async () => {
+    const observers: { cb: IntersectionObserverCallback; disconnected: boolean }[] = [];
+    vi.stubGlobal("IntersectionObserver", class {
+      private entry: { cb: IntersectionObserverCallback; disconnected: boolean };
+      constructor(cb: IntersectionObserverCallback) { this.entry = { cb, disconnected: false }; observers.push(this.entry); }
+      observe(): void {}
+      disconnect(): void { this.entry.disconnected = true; }
+    });
+    const show = { id: "tv7", title: "Авто", type: "series", status: "watching", tmdb: { id: 777, mediaType: "tv", originalTitle: "Auto", year: 2021, overview: "", posterPath: null, runtime: 40 } };
+    seed([show], { token: "t", login: "serchg0george", person: "S" });
+    vi.spyOn(saves, "enqueue").mockImplementation(() => {});
+    const lookupSpy = vi.spyOn(WatchlistTMDB, "lookup").mockRejectedValue(new Error("TMDB недоступен."));
+
+    const first = renderLive(() => <ItemRow item={state.data!.items[0]!} />);
+    expect(lookupSpy).not.toHaveBeenCalled();
+    const visible = [{ isIntersecting: true }] as unknown as IntersectionObserverEntry[];
+    observers.at(-1)!.cb(visible, {} as IntersectionObserver);
+    await waitFor(() => expect(lookupSpy).toHaveBeenCalledTimes(1));
+    // A silent failure: no hint, the button stays for a manual retry.
+    await waitFor(() => expect(screen.getByRole("button", { name: "Загрузить сезоны" })).toBeTruthy());
+    expect(screen.queryByText("TMDB недоступен.")).toBeNull();
+    first.unmount();
+
+    renderLive(() => <ItemRow item={state.data!.items[0]!} />);
+    observers.at(-1)?.cb(visible, {} as IntersectionObserver);
+    await Promise.resolve();
+    expect(lookupSpy).toHaveBeenCalledTimes(1);
+    vi.unstubAllGlobals();
   });
 });
