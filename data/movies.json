@@ -1959,7 +1959,15 @@
       "addedAt": "2026-11-15",
       "watchedAt": "2026-11-15",
       "updatedBy": "serchg0george",
-      "replies": [],
+      "replies": [
+        {
+          "id": "cbf54f39-2d5c-4322-bd0c-31d4cec50f9d",
+          "to": "karatel",
+          "by": "S",
+          "text": "Билли Руссо секишный",
+          "at": "2026-12-11T17:24:23.716Z"
+        }
+      ],
       "reactions": {
         "L": {
           "S": [
