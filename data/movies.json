@@ -1082,7 +1082,7 @@
     },
     {
       "id": "luchshee-mesto",
-      "title": "Лучшее место",
+      "title": "В лучшем мире",
       "type": "series",
       "status": "dropped",
       "ratings": {
@@ -1096,14 +1096,24 @@
       "note": "",
       "addedAt": "2026-11-15",
       "watchedAt": null,
-      "updatedBy": "panilubov-bit",
+      "updatedBy": "serchg0george",
       "replies": [],
       "reactions": {},
       "genres": [
-        "комедия",
-        "фэнтези"
+        "НФ и Фэнтези",
+        "комедия"
       ],
-      "droppedAt": "2026-11-16"
+      "droppedAt": "2026-11-16",
+      "tmdb": {
+        "id": 66573,
+        "mediaType": "tv",
+        "originalTitle": "The Good Place",
+        "year": 2016,
+        "overview": "Элеанор попадает в Рай, где от вина нет похмелья, матерные ругательства заменяются смешными эвфемизмами, а жители — сплошные святоши. Только вот сама Элеанор попадает туда по ошибке, но никто, кроме неё, об этом не знает.",
+        "posterPath": "/ywIQVVlZEMR5J48BNUOUZ1fjJvL.jpg",
+        "runtime": 22,
+        "imdbId": "tt4955642"
+      }
     },
     {
       "id": "temnaya-materiya",
