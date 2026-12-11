@@ -98,9 +98,10 @@ export function Comments({ item, canEdit }: { item: Item; canEdit: boolean }) {
     list.push(reply);
     children.set(reply.to, list);
   }
+  // A draft aimed at the item itself is a new top-level comment; anything else is a reply.
   const draftFor = (target: string): ReactNode =>
     canEdit && state.replyDraft?.itemId === item.id && state.replyDraft.to === target
-      ? <CommentEditor key={`draft-${target}`} person={state.person} text="" save={(text) => addReply(item.id, target, text)} label="Ваш ответ…" />
+      ? <CommentEditor key={`draft-${target}`} person={state.person} text="" save={(text) => addReply(item.id, target, text)} label={target === item.id ? "Ваш комментарий…" : "Ваш ответ…"} />
       : null;
   // Flatten the tree so the visual indent can stop growing after level three.
   // Track reply objects to render malformed cycles/duplicate ids without looping or losing text.
@@ -114,7 +115,7 @@ export function Comments({ item, canEdit }: { item: Item; canEdit: boolean }) {
       visited.add(reply);
       const mine = canEdit && state.person === reply.by;
       nodes.push(
-        <div key={`r${seq++}-${reply.id}`} className="comment-node reply-node" style={{ "--reply-depth": Math.min(level, 3) } as CSSProperties} data-reply-id={reply.id}>
+        <div key={`r${seq++}-${reply.id}`} className={`comment-node reply-node${level === 0 ? " top-level" : ""}`} style={{ "--reply-depth": Math.min(level, 3) } as CSSProperties} data-reply-id={reply.id}>
           {mine && state.editingReplyId === reply.id
             ? <CommentEditor person={reply.by} text={reply.text} save={(text) => editReply(item.id, reply.id, text)} label="Ваш ответ…" />
             : <>
@@ -154,17 +155,19 @@ export function Comments({ item, canEdit }: { item: Item; canEdit: boolean }) {
         );
         if (text) parts.push(<CommentActions key="actions" item={item} target={p} author={p} canEdit={canEdit} isReply={false} />);
       }
-      if (!text && mine) {
-        parts.push(<button key="add" type="button" className="comment-add" onClick={() => { closeEditors(); state.commentingId = item.id; render(); }}>💬 Комментарий</button>);
-      }
     }
     const draft = draftFor(p);
     if (draft) parts.push(draft);
     if (parts.length) nodes.push(<div key={`root-${p}`} className="comment-node">{parts}</div>);
     appendReplies(rootReplies, 1);
   }
+  // Top-level comments (replies to the item) follow the legacy person roots, oldest first.
+  appendReplies(children.get(item.id) || [], 0);
   // Orphans follow both roots. Cycles have no root, so start any remaining component here as well.
-  appendReplies(sorted.filter((r) => !isPerson(r.to) && !ids.has(r.to)), 1);
+  appendReplies(sorted.filter((r) => !isPerson(r.to) && r.to !== item.id && !ids.has(r.to)), 1);
   for (const reply of sorted) if (!visited.has(reply)) appendReplies([reply], 1);
+  const topDraft = draftFor(item.id);
+  if (topDraft) nodes.push(<div key="draft-top" className="comment-node">{topDraft}</div>);
+  else if (canEdit) nodes.push(<button key="add" type="button" className="comment-add" onClick={() => { closeEditors(); state.replyDraft = { itemId: item.id, to: item.id }; render(); }}>💬 Комментарий</button>);
   return nodes.length ? <div className="comments">{nodes}</div> : null;
 }

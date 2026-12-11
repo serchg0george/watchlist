@@ -111,6 +111,13 @@ describe("validateData", () => {
     assert.ok(result.warnings.some((w) => w.includes('"ghost"')));
   });
 
+  test("a reply to the item id is a top-level comment and is not warned about", () => {
+    const result = validateData(doc(item({
+      replies: [reply({ id: "t1", to: "a1", by: "L" }), reply({ id: "r1", to: "t1", by: "S" })]
+    })));
+    assert.deepEqual(result, { errors: [], warnings: [] });
+  });
+
   test("reply and reaction targets resolve to non-empty comments and reply ids", () => {
     const result = validateData(doc(item({
       replies: [reply({ id: "r1", to: "S" }), reply({ id: "r2", to: "r1", by: "S" })],

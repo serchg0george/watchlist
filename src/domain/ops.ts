@@ -6,7 +6,7 @@
 
 import { DEFAULT_TYPES, REACTION_KINDS } from "../config.js";
 import { isPerson } from "./guards.js";
-import { commentAuthor } from "./items.js";
+import { commentAuthor, replyTargetExists } from "./items.js";
 import { normalizeGenres } from "./normalize.js";
 import type { CategoryType, Item, Person, ReactionKind, Reply, Status, TmdbMetadata, TmdbSeason, WatchlistData } from "./types.js";
 
@@ -122,7 +122,7 @@ export function applyOp(data: WatchlistData, op: Op, login: string): void {
     }
     case "addReply": {
       const it = findItem(data, op.itemId);
-      if (!it || !commentAuthor(it, op.reply.to) || it.replies.some((r) => r.id === op.reply.id)) return;
+      if (!it || !replyTargetExists(it, op.reply.to) || it.replies.some((r) => r.id === op.reply.id)) return;
       it.replies.push(copy(op.reply));
       it.updatedBy = login;
       return;
@@ -284,7 +284,9 @@ export function describeOp(op: Op, data: WatchlistData): string {
     case "setComment": return op.text
       ? `Comment "${title(op.itemId)}" as ${op.person}`
       : `Clear ${op.person} comment of "${title(op.itemId)}"`;
-    case "addReply": return `Reply to ${target(op.reply.to)} on "${title(op.itemId)}" as ${op.reply.by}`;
+    case "addReply": return op.reply.to === op.itemId
+      ? `Comment on "${title(op.itemId)}" as ${op.reply.by}`
+      : `Reply to ${target(op.reply.to)} on "${title(op.itemId)}" as ${op.reply.by}`;
     case "editReply": return `Edit reply on "${title(op.itemId)}"`;
     case "deleteReply": return `Delete reply on "${title(op.itemId)}"`;
     case "react": return op.add

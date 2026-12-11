@@ -447,6 +447,7 @@ input:focus, select:focus { outline: 2px solid var(--accent); outline-offset: -1
   border-left: 1px solid var(--border);
   padding: 3px 0 3px 8px;
 }
+.reply-node.top-level { border-left: none; padding-left: 0; }
 .reply-node .comment-line { flex-wrap: wrap; }
 .reply-node .comment-text { flex: 1 1 100px; }
 .reply-date { font-size: 11px; padding-top: 4px; white-space: nowrap; }

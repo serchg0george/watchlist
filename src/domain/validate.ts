@@ -159,12 +159,13 @@ export function validateData(raw: unknown): ValidationResult {
     });
 
     // Targets (reply.to, reaction keys) are legitimately left dangling when a comment is cleared.
+    // A reply whose `to` is the item id is a top-level comment.
     const comments = normalized?.comments;
     const resolvable = (target: string): boolean =>
       replyIds.has(target) || (isPerson(target) && !!comments && comments[target].trim() !== "");
     for (const rawReply of replies) {
       const reply = asRecord(rawReply);
-      if (reply && nonEmptyString(reply.to) && !resolvable(reply.to)) {
+      if (reply && nonEmptyString(reply.to) && reply.to !== id && !resolvable(reply.to)) {
         warnings.push(`${at}: reply "${String(reply.id)}" targets "${reply.to}", which is neither a non-empty comment nor a reply.`);
       }
     }

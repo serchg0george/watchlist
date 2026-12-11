@@ -1,7 +1,7 @@
 import { PALETTE_PRESETS, STATUS_LABELS } from "./config.js";
 import { todayStr } from "./domain/dates.js";
 import { isPerson, isRating, isReactionKind } from "./domain/guards.js";
-import { commentAuthor } from "./domain/items.js";
+import { commentAuthor, replyTargetExists } from "./domain/items.js";
 import { normalizeGenres } from "./domain/normalize.js";
 import type { Op } from "./domain/ops.js";
 import { transliterate } from "./domain/text.js";
@@ -142,7 +142,7 @@ export function addReply(id: string, to: string, text: string): void {
   if (!state.token || !isPerson(by) || !item) return;
   closeEditors();
   const trimmed = text.trim();
-  if (!trimmed || !commentAuthor(item, to)) { render(); return; }
+  if (!trimmed || !replyTargetExists(item, to)) { render(); return; }
   const reply: Reply = { id: newId(), to, by, text: trimmed, at: new Date().toISOString() };
   applyAndSave({ kind: "addReply", itemId: id, reply });
 }

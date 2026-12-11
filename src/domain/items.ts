@@ -12,3 +12,8 @@ export function commentAuthor(item: Item, target: string): Person | null {
   if (isPerson(target)) return item.comments[target] ? target : null;
   return item.replies.find((r) => r.id === target)?.by || null;
 }
+
+/** Valid `to` of a new reply: an existing comment, or the item itself for a top-level comment. */
+export function replyTargetExists(item: Item, target: string): boolean {
+  return target === item.id || commentAuthor(item, target) !== null;
+}
