@@ -536,6 +536,11 @@ input:focus, select:focus { outline: 2px solid var(--accent); outline-offset: -1
 
 .editor-grid { display: grid; gap: 8px; margin-bottom: 10px; }
 .editor-grid > * { min-width: 0; }
+.edit-tmdb-row { display: flex; gap: 8px; min-width: 0; }
+.edit-tmdb-row input { flex: 1; min-width: 0; }
+.edit-tmdb-row .btn { flex: none; }
+.editor .tmdb-preview { border: 1px solid var(--border); }
+.tmdb-old-title { color: var(--muted); font-weight: 400; }
 .edit-genres, .edit-date-field { display: grid; gap: 6px; font-size: 13px; }
 .edit-date-field[hidden] { display: none; }
 .edit-date-field small { color: var(--muted); }
@@ -1160,7 +1165,7 @@ body.selecting .toast { bottom: calc(84px + env(safe-area-inset-bottom, 0px)); }
 
 @media (min-width: 640px) {
   .editor-grid { grid-template-columns: 1fr 1fr; }
-  .editor-grid .edit-title, .editor-grid .edit-note { grid-column: 1 / -1; }
+  .editor-grid .edit-title, .editor-grid .edit-note, .editor-grid .edit-tmdb-row, .editor-grid .add-hint, .editor-grid .tmdb-preview { grid-column: 1 / -1; }
 }
 
 /* ===== Catalog search and compact cards ===== */
@@ -1247,6 +1252,9 @@ dialog { max-height: 90vh; max-height: 90dvh; overflow-y: auto; overscroll-behav
   .add-query-row { flex-wrap: wrap; }
   .add-query-row input { flex-basis: 100%; }
   .add-query-row .btn { width: 100%; }
+  .edit-tmdb-row { flex-wrap: wrap; }
+  .edit-tmdb-row input { flex-basis: 100%; }
+  .edit-tmdb-row .btn { width: 100%; }
   .add-manual-row > label { flex: 1 1 100%; }
   .add-manual-row > .btn { flex: 1 1 120px; }
   .tmdb-preview { flex-wrap: wrap; }

@@ -5,7 +5,7 @@ import { commentAuthor } from "./domain/items.js";
 import { normalizeGenres } from "./domain/normalize.js";
 import type { Op } from "./domain/ops.js";
 import { transliterate } from "./domain/text.js";
-import type { Item, Person, ReactionKind, Reply, Status, TmdbItemMetadata } from "./domain/types.js";
+import type { Item, Person, ReactionKind, Reply, Status, TmdbItemMetadata, TmdbMetadata } from "./domain/types.js";
 import { applyAndSave } from "./state/saving.js";
 import { afterRender, getTypes, getTypeLabel, render, selectedIds, state } from "./state/store.js";
 import { showToast } from "./state/toast.js";
@@ -171,6 +171,7 @@ interface EditFields {
   genres: string[];
   finishedAt: string | null;
   dateEdited: boolean;
+  tmdb?: TmdbMetadata;
 }
 
 export function commitEdit(id: string, fields: EditFields): void {
@@ -186,7 +187,8 @@ export function commitEdit(id: string, fields: EditFields): void {
     itemId: id,
     fields: { title: fields.title, type: fields.type, status: fields.status, note: fields.note, genres: fields.genres },
     date: dateKey && (transitioned || fields.dateEdited) ? { field: dateKey, value: date } : null,
-    ...(transitioned ? { at: new Date().toISOString() } : {})
+    ...(transitioned ? { at: new Date().toISOString() } : {}),
+    ...(fields.tmdb ? { tmdb: fields.tmdb } : {})
   });
 }
 

@@ -93,6 +93,7 @@ export interface WatchlistTMDBApi {
   init: (options: TmdbHooks) => void;
   parseQuery: (value: string) => ParsedQuery;
   asMetadata: (raw: unknown, mediaType: MediaType) => TmdbSelection;
+  lookup: (link: string, signal?: AbortSignal) => Promise<TmdbSelection>;
   safePoster: (path: unknown) => string | null;
   acknowledgeSave: () => void;
 }
