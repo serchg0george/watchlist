@@ -79,6 +79,11 @@ export function normalizeGenres(value: unknown): string[] {
   }).map((genre) => genre.trim());
 }
 
+export function normalizeWatchedSeasons(value: unknown[]): number[] {
+  const numbers = value.filter((n): n is number => typeof n === "number" && Number.isInteger(n) && n > 0);
+  return [...new Set(numbers)].sort((a, b) => a - b);
+}
+
 export function normalize(raw: unknown): WatchlistData {
   const data = asRecord(raw) ?? {};
   const types = normalizeTypes(data.types);
@@ -87,10 +92,12 @@ export function normalize(raw: unknown): WatchlistData {
   // Spread first: fields added by newer app versions (e.g. replies, reactions) must survive a save from this version.
   const items = rawItems.map((raw0): Item => {
     const it = asRecord(raw0) ?? {};
-    const { statusAt, ...rest } = it;
+    // `season` (a single current season) was replaced by watchedSeasons and is dropped.
+    const { statusAt, season: _legacySeason, watchedSeasons, ...rest } = it;
     return {
       ...rest,
       ...(typeof statusAt === "string" && statusAt ? { statusAt } : {}),
+      ...(Array.isArray(watchedSeasons) ? { watchedSeasons: normalizeWatchedSeasons(watchedSeasons) } : {}),
       id: String(it.id ?? ""),
       title: String(it.title ?? ""),
       type: typeof it.type === "string" && it.type.trim() ? it.type.trim() : fallbackKey,

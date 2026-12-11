@@ -65,7 +65,8 @@ export interface Item {
   statusAt?: string;
   updatedBy: string;
   tmdb?: TmdbMetadata;
-  season?: number | null;
+  /** Watched seasons of a series: sorted unique numbers from tmdb.seasons, shared by S and L. */
+  watchedSeasons?: number[];
 }
 
 export interface WatchlistData {

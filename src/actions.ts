@@ -98,12 +98,12 @@ export function setStatus(id: string, status: Status): void {
   }
 }
 
-export function setSeason(id: string, season: number | null): void {
+// No undo toast: a season toggle is undone by clicking it again.
+export function setSeasonWatched(id: string, season: number, watched: boolean): void {
   const item = findItem(id);
-  if (!item) return;
-  if (season !== null && (!Number.isInteger(season) || season < 1 || item.tmdb?.mediaType !== "tv" || !item.tmdb.seasons?.some((s) => s.number === season))) return;
-  if ((item.season ?? null) === season) return;
-  applyAndSave({ kind: "setSeason", itemId: id, season });
+  if (!item || item.tmdb?.mediaType !== "tv" || !item.tmdb.seasons?.some((s) => s.number === season)) return;
+  if ((item.watchedSeasons ?? []).includes(season) === watched) return;
+  applyAndSave({ kind: "setSeasonWatched", itemId: id, season, watched });
 }
 
 export function setTmdbSeasons(id: string, seasons: TmdbSeason[]): void {

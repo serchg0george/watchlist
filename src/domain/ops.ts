@@ -33,7 +33,7 @@ export type Op =
   | { kind: "react"; itemId: string; target: string; by: Person; reaction: ReactionKind; add: boolean }
   | { kind: "editItem"; itemId: string; fields: ItemFields; date: { field: DateField; value: string } | null; at?: string; tmdb?: TmdbMetadata }
   | { kind: "setStatus"; itemId: string; status: Status; date: string | null; at?: string }
-  | { kind: "setSeason"; itemId: string; season: number | null }
+  | { kind: "setSeasonWatched"; itemId: string; season: number; watched: boolean }
   | { kind: "setTmdbSeasons"; itemId: string; seasons: TmdbSeason[] }
   | { kind: "batch"; ops: Exclude<Op, { kind: "batch" }>[] }
   | { kind: "deleteItem"; itemId: string }
@@ -55,6 +55,15 @@ function copy<T>(value: T): T {
 
 function findItem(data: WatchlistData, id: string): Item | undefined {
   return data.items.find((it) => it.id === id);
+}
+
+// Keeps only watched seasons that still exist in the item's tv seasons; drops the field when none are left.
+function pruneWatchedSeasons(it: Item): void {
+  if (it.watchedSeasons === undefined) return;
+  const seasons = it.tmdb?.mediaType === "tv" ? it.tmdb.seasons ?? [] : [];
+  const kept = it.watchedSeasons.filter((n) => seasons.some((s) => s.number === n));
+  if (kept.length) it.watchedSeasons = kept;
+  else delete it.watchedSeasons;
 }
 
 function ensureTypes(data: WatchlistData): CategoryType[] {
@@ -174,18 +183,26 @@ export function applyOp(data: WatchlistData, op: Op, login: string): void {
         const taken = data.items.some((e) => e.id !== it.id && e.tmdb?.id === meta.id && e.tmdb?.mediaType === meta.mediaType);
         if (!taken) {
           it.tmdb = copy(meta);
-          if (it.season != null && (meta.mediaType !== "tv" || !Array.isArray(meta.seasons) || !meta.seasons.some((s) => s.number === it.season))) {
-            it.season = null;
-          }
+          pruneWatchedSeasons(it);
         }
       }
       it.updatedBy = login;
       return;
     }
-    case "setSeason": {
+    case "setSeasonWatched": {
+      // Carries the target state, not a toggle, so a replay on a fresher copy gives the same result.
       const it = findItem(data, op.itemId);
       if (!it) return;
-      it.season = op.season;
+      const current = it.watchedSeasons ?? [];
+      if (op.watched) {
+        const exists = it.tmdb?.mediaType === "tv" && (it.tmdb.seasons ?? []).some((s) => s.number === op.season);
+        if (!exists) return;
+        if (!current.includes(op.season)) it.watchedSeasons = [...current, op.season].sort((a, b) => a - b);
+      } else {
+        const rest = current.filter((n) => n !== op.season);
+        if (rest.length) it.watchedSeasons = rest;
+        else delete it.watchedSeasons;
+      }
       it.updatedBy = login;
       return;
     }
@@ -193,7 +210,7 @@ export function applyOp(data: WatchlistData, op: Op, login: string): void {
       const it = findItem(data, op.itemId);
       if (!it?.tmdb || it.tmdb.mediaType !== "tv") return;
       it.tmdb = { ...it.tmdb, seasons: copy(op.seasons) };
-      if (it.season != null && !op.seasons.some((s) => s.number === it.season)) it.season = null;
+      pruneWatchedSeasons(it);
       it.updatedBy = login;
       return;
     }
@@ -275,7 +292,9 @@ export function describeOp(op: Op, data: WatchlistData): string {
       : `Remove ${op.reaction} reaction from ${target(op.target)} on "${title(op.itemId)}" as ${op.by}`;
     case "editItem": return op.tmdb ? `Update "${op.fields.title}" from TMDB` : `Edit "${op.fields.title}"`;
     case "setStatus": return `Set "${title(op.itemId)}" status to ${op.status}`;
-    case "setSeason": return op.season == null ? `Clear "${title(op.itemId)}" season` : `Set "${title(op.itemId)}" season ${op.season}`;
+    case "setSeasonWatched": return op.watched
+      ? `Mark "${title(op.itemId)}" season ${op.season} watched`
+      : `Unmark "${title(op.itemId)}" season ${op.season}`;
     case "setTmdbSeasons": return `Update "${title(op.itemId)}" seasons from TMDB`;
     case "batch": {
       const kinds = new Set(op.ops.map((o) => o.kind));
@@ -292,10 +311,10 @@ export function describeOp(op: Op, data: WatchlistData): string {
 
 const OP_KINDS: readonly OpKind[] = [
   "addItem", "restoreItem", "markWatched", "unmarkWatched", "rate", "setComment", "addReply", "editReply",
-  "deleteReply", "react", "editItem", "setStatus", "setSeason", "setTmdbSeasons", "batch", "deleteItem", "addCategory", "setCategoryColor", "renameCategory", "deleteCategory"
+  "deleteReply", "react", "editItem", "setStatus", "setSeasonWatched", "setTmdbSeasons", "batch", "deleteItem", "addCategory", "setCategoryColor", "renameCategory", "deleteCategory"
 ];
 
-/** Shallow shape check for ops restored from storage; anything unknown is dropped. */
+/** Shallow shape check for ops restored from storage; anything unknown (including the retired setSeason) is dropped. */
 export function isOp(value: unknown): value is Op {
   if (!value || typeof value !== "object") return false;
   const rec = value as Record<string, unknown>;

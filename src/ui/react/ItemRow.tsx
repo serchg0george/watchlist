@@ -1,8 +1,8 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { CSSProperties, ReactNode } from "react";
-import { closeEditors, rateItem, setSeason, setStatus, setTmdbSeasons, toggleWatched } from "../../actions.js";
+import { closeEditors, rateItem, setSeasonWatched, setStatus, setTmdbSeasons, toggleWatched } from "../../actions.js";
 import { PEOPLE, STATUSES, STATUS_LABELS } from "../../config.js";
-import type { Item, Status, TmdbMetadata } from "../../domain/types.js";
+import type { Item, Status, TmdbMetadata, TmdbSeason } from "../../domain/types.js";
 import { collapsedCards, expandedOverviews, getTypeColor, getTypeLabel, openComments, render, selectedIds, state } from "../../state/store.js";
 import { WatchlistTMDB } from "../../tmdb.js";
 import { Comments } from "./Comments.js";
@@ -40,23 +40,24 @@ function Poster({ path, title }: { path: string; title: string }) {
   return <img className="catalog-poster" src={`https://image.tmdb.org/t/p/w185${path}`} alt={`Постер: ${title}`} loading="lazy" width={92} height={138} hidden={failed} onError={() => setFailed(true)} />;
 }
 
-function SeasonControl({ item, meta, canEdit, selecting }: { item: Item; meta: TmdbMetadata; canEdit: boolean; selecting: boolean }) {
+// Session-wide: each series is auto-loaded at most once, and auto-loads run one at a time.
+const seasonAutoAttempts = new Set<string>();
+let seasonAutoQueue: Promise<void> = Promise.resolve();
+
+function seasonTitle(s: TmdbSeason): string {
+  return [s.episodes > 0 ? `Серий: ${s.episodes}` : "Серий пока нет", s.year ? String(s.year) : null].filter(Boolean).join(" · ");
+}
+
+function SeasonTracker({ item, meta, canEdit, selecting }: { item: Item; meta: TmdbMetadata; canEdit: boolean; selecting: boolean }) {
   const [loading, setLoading] = useState(false);
   const [hint, setHint] = useState("");
+  const rowRef = useRef<HTMLDivElement>(null);
   const inFlightRef = useRef(false);
-  const emptyRef = useRef(false);
   const controllerRef = useRef<AbortController | null>(null);
+  const seasons = meta.seasons && meta.seasons.length > 0 ? meta.seasons : null;
 
-  useEffect(() => () => {
-    const ctrl = controllerRef.current;
-    controllerRef.current = null;
-    ctrl?.abort();
-  }, []);
-
-  const seasons = meta.seasons;
-
-  const loadSeasons = async (): Promise<void> => {
-    if (!canEdit || seasons || emptyRef.current || inFlightRef.current) return;
+  const loadSeasons = async (manual: boolean): Promise<void> => {
+    if (!canEdit || seasons || inFlightRef.current) return;
     inFlightRef.current = true;
     const controller = new AbortController();
     controllerRef.current = controller;
@@ -67,9 +68,9 @@ function SeasonControl({ item, meta, canEdit, selecting }: { item: Item; meta: T
       if (controllerRef.current !== controller) return;
       const fetched = selection.tmdb.seasons ?? [];
       if (fetched.length > 0) setTmdbSeasons(item.id, fetched);
-      else emptyRef.current = true;
+      else if (manual) setHint("В TMDB у этого сериала нет сезонов.");
     } catch (err) {
-      if (controllerRef.current !== controller) return;
+      if (controllerRef.current !== controller || !manual) return;
       if (err instanceof Error && err.name === "AbortError") return;
       const msg = err instanceof Error ? err.message : String(err);
       setHint(msg.includes("Добавьте токен TMDB") ? "Добавьте токен TMDB в ⚙" : msg);
@@ -81,35 +82,66 @@ function SeasonControl({ item, meta, canEdit, selecting }: { item: Item; meta: T
       }
     }
   };
+  const loadRef = useRef(loadSeasons);
+  loadRef.current = loadSeasons;
 
-  const selectedValue = item.season != null && (!seasons || seasons.some((s) => s.number === item.season))
-    ? String(item.season)
-    : "";
+  useEffect(() => () => {
+    const ctrl = controllerRef.current;
+    controllerRef.current = null;
+    ctrl?.abort();
+  }, []);
 
+  // Auto-load once, only when the row actually scrolls into view; failures wait for the button.
+  useEffect(() => {
+    const node = rowRef.current;
+    const key = `tv:${meta.id}`;
+    if (!node || seasons || !canEdit || seasonAutoAttempts.has(key) || typeof IntersectionObserver === "undefined") return;
+    let alive = true;
+    const observer = new IntersectionObserver(([entry]) => {
+      if (!entry?.isIntersecting) return;
+      observer.disconnect();
+      seasonAutoQueue = seasonAutoQueue.then(() => {
+        if (!alive || seasonAutoAttempts.has(key)) return;
+        seasonAutoAttempts.add(key);
+        return loadRef.current(false);
+      }).catch(() => {});
+    });
+    observer.observe(node);
+    return () => { alive = false; observer.disconnect(); };
+  }, [meta.id, !!seasons, canEdit]);
+
+  if (!seasons) {
+    if (!canEdit) return null;
+    return (
+      <div ref={rowRef} className="season-tracker season-tracker-empty">
+        <button type="button" className="link-btn season-load" disabled={loading || selecting} onClick={() => { void loadSeasons(true); }}>
+          {loading ? "Загружаю сезоны…" : "Загрузить сезоны"}
+        </button>
+        {!loading && hint && <span className="add-hint">{hint}</span>}
+      </div>
+    );
+  }
+
+  const watched = new Set(item.watchedSeasons ?? []);
   return (
-    <div className="season-row">
-      <select
-        className="season-select"
-        aria-label={`Сезон: ${item.title}`}
-        value={selectedValue}
-        disabled={!canEdit || selecting}
-        onFocus={() => { void loadSeasons(); }}
-        onMouseDown={() => { void loadSeasons(); }}
-        onChange={(e) => {
-          const raw = e.target.value;
-          setSeason(item.id, raw ? Number(raw) : null);
-        }}
-      >
-        <option value="">—</option>
-        {seasons?.map((s) => (
-          <option key={s.number} value={String(s.number)}>{`Сезон ${s.number} из ${seasons.length}`}</option>
-        ))}
-        {!seasons && item.season != null && (
-          <option value={String(item.season)}>{`Сезон ${item.season}`}</option>
-        )}
-      </select>
-      {loading && <span className="add-hint">Загружаю сезоны…</span>}
-      {!loading && hint && <span className="add-hint">{hint}</span>}
+    <div ref={rowRef} className="season-tracker" role="group" aria-label={`Просмотренные сезоны: ${item.title}`}>
+      {seasons.map((s) => {
+        const done = watched.has(s.number);
+        return (
+          <button
+            key={s.number}
+            type="button"
+            className={`season-btn${done ? " watched" : ""}`}
+            aria-pressed={done}
+            title={seasonTitle(s)}
+            disabled={!canEdit || selecting}
+            onClick={() => setSeasonWatched(item.id, s.number, !done)}
+          >
+            {done && <span className="season-check" aria-hidden="true">✓</span>}
+            {`Сезон ${s.number}`}
+          </button>
+        );
+      })}
     </div>
   );
 }
@@ -167,7 +199,7 @@ export function ItemRow({ item }: { item: Item }) {
       </div>
     );
     if (meta.mediaType === "tv") {
-      body.push(<SeasonControl key="season" item={item} meta={meta} canEdit={canEdit} selecting={selecting} />);
+      body.push(<SeasonTracker key="seasons" item={item} meta={meta} canEdit={canEdit} selecting={selecting} />);
     }
   }
   const finishedAt = item.status === "dropped" ? item.droppedAt : item.status === "watched" ? item.watchedAt : null;

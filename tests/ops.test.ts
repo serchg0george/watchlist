@@ -300,21 +300,59 @@ describe("applyOp", () => {
     assert.deepEqual(item(data, "other").tmdb, before);
   });
 
-  test("setSeason sets and clears season, ignores missing item, idempotent", () => {
-    const { once, twice } = applyTwice({ kind: "setSeason", itemId: "other", season: 2 });
-    assert.equal(item(once, "other").season, 2);
-    assert.equal(item(once, "other").updatedBy, "bob");
-    assert.deepEqual(twice, once);
-    applyOp(once, { kind: "setSeason", itemId: "other", season: null }, "carol");
-    assert.equal(item(once, "other").season, null);
-    assert.equal(item(once, "other").updatedBy, "carol");
+  const threeSeasons: TmdbSeason[] = [
+    { number: 1, episodes: 10, year: 2020 },
+    { number: 2, episodes: 8, year: 2022 },
+    { number: 3, episodes: 0, year: null }
+  ];
+  const withSeasons = (): WatchlistData => {
+    const data = makeData();
+    applyOp(data, { kind: "setTmdbSeasons", itemId: "other", seasons: threeSeasons }, "a");
+    return data;
+  };
+
+  test("setSeasonWatched marks and unmarks independent seasons, keeps them sorted, idempotent", () => {
+    const data = withSeasons();
+    const mark2: Op = { kind: "setSeasonWatched", itemId: "other", season: 2, watched: true };
+    applyOp(data, mark2, "bob");
+    assert.deepEqual(item(data, "other").watchedSeasons, [2]);
+    assert.equal(item(data, "other").updatedBy, "bob");
+    const snapshot = clone(data);
+    applyOp(data, mark2, "bob");
+    assert.deepEqual(data, snapshot);
+    applyOp(data, { kind: "setSeasonWatched", itemId: "other", season: 1, watched: true }, "bob");
+    assert.deepEqual(item(data, "other").watchedSeasons, [1, 2]);
+    applyOp(data, { kind: "setSeasonWatched", itemId: "other", season: 2, watched: false }, "carol");
+    assert.deepEqual(item(data, "other").watchedSeasons, [1]);
+    assert.equal(item(data, "other").updatedBy, "carol");
+    applyOp(data, { kind: "setSeasonWatched", itemId: "other", season: 1, watched: false }, "carol");
+    assert.equal("watchedSeasons" in item(data, "other"), false);
+    const cleared = clone(data);
+    applyOp(data, { kind: "setSeasonWatched", itemId: "other", season: 1, watched: false }, "carol");
+    assert.deepEqual(data, cleared);
+  });
+
+  test("setSeasonWatched replays to the same target state regardless of the starting copy", () => {
+    const op: Op = { kind: "setSeasonWatched", itemId: "other", season: 3, watched: true };
+    const fresh = withSeasons();
+    const already = withSeasons();
+    applyOp(already, op, "bob");
+    applyOp(fresh, op, "bob");
+    applyOp(already, op, "bob");
+    assert.deepEqual(fresh, already);
+  });
+
+  test("setSeasonWatched ignores unknown seasons, non-tv items and missing items", () => {
+    const data = withSeasons();
+    const before = clone(data);
+    applyOp(data, { kind: "setSeasonWatched", itemId: "other", season: 9, watched: true }, "bob");
+    applyOp(data, { kind: "setSeasonWatched", itemId: "dune", season: 1, watched: true }, "bob");
+    applyOp(data, { kind: "setSeasonWatched", itemId: "zzz", season: 1, watched: true }, "bob");
+    assert.deepEqual(data, before);
   });
 
   test("setTmdbSeasons saves a copy on tv items, ignores non-tv and missing tmdb, idempotent", () => {
-    const seasons: TmdbSeason[] = [
-      { number: 1, episodes: 10, year: 2020 },
-      { number: 2, episodes: 8, year: 2022 }
-    ];
+    const seasons = threeSeasons.slice(0, 2);
     const op: Op = { kind: "setTmdbSeasons", itemId: "other", seasons };
     const { once, twice } = applyTwice(op);
     assert.deepEqual(item(once, "other").tmdb?.seasons, seasons);
@@ -322,27 +360,29 @@ describe("applyOp", () => {
     assert.equal(item(once, "other").updatedBy, "bob");
     assert.deepEqual(twice, once);
 
-    // Item without tmdb and movie item with tmdb ignore setTmdbSeasons.
     const data = makeData();
     applyOp(data, { kind: "editItem", itemId: "dune", fields: { ...fields, type: "movie" }, date: null, tmdb: tmdbMeta(10, "movie") }, "a");
     const beforeDune = clone(item(data, "dune"));
     applyOp(data, { kind: "setTmdbSeasons", itemId: "dune", seasons }, "bob");
     assert.deepEqual(item(data, "dune"), beforeDune);
+  });
 
-    // Reducing seasons clears out-of-range season; editItem with non-tv or fewer seasons also clears it.
-    applyOp(once, { kind: "setSeason", itemId: "other", season: 2 }, "bob");
-    applyOp(once, { kind: "setTmdbSeasons", itemId: "other", seasons: [seasons[0]!] }, "bob");
-    assert.equal(item(once, "other").season, null);
+  test("setTmdbSeasons and editItem with tmdb prune watched seasons that no longer exist", () => {
+    const data = withSeasons();
+    for (const n of [1, 2, 3]) applyOp(data, { kind: "setSeasonWatched", itemId: "other", season: n, watched: true }, "bob");
+    applyOp(data, { kind: "setTmdbSeasons", itemId: "other", seasons: threeSeasons.slice(0, 2) }, "bob");
+    assert.deepEqual(item(data, "other").watchedSeasons, [1, 2]);
 
-    applyOp(once, { kind: "setTmdbSeasons", itemId: "other", seasons }, "bob");
-    applyOp(once, { kind: "setSeason", itemId: "other", season: 2 }, "bob");
-    applyOp(once, { kind: "editItem", itemId: "other", fields, date: null, tmdb: { ...tmdbMeta(5, "tv"), seasons: [seasons[0]!] } }, "bob");
-    assert.equal(item(once, "other").season, null);
+    applyOp(data, { kind: "editItem", itemId: "other", fields, date: null, tmdb: { ...tmdbMeta(5, "tv"), seasons: [threeSeasons[1]!] } }, "bob");
+    assert.deepEqual(item(data, "other").watchedSeasons, [2]);
 
-    applyOp(once, { kind: "editItem", itemId: "other", fields, date: null, tmdb: { ...tmdbMeta(5, "tv"), seasons } }, "bob");
-    applyOp(once, { kind: "setSeason", itemId: "other", season: 2 }, "bob");
-    applyOp(once, { kind: "editItem", itemId: "other", fields, date: null, tmdb: tmdbMeta(5, "movie") }, "bob");
-    assert.equal(item(once, "other").season, null);
+    applyOp(data, { kind: "editItem", itemId: "other", fields, date: null, tmdb: tmdbMeta(5, "movie") }, "bob");
+    assert.equal("watchedSeasons" in item(data, "other"), false);
+  });
+
+  test("legacy setSeason ops from an old queue are rejected by isOp", () => {
+    assert.equal(isOp({ kind: "setSeason", itemId: "other", season: 2 }), false);
+    assert.equal(isOp({ kind: "batch", ops: [{ kind: "setSeason", itemId: "other", season: 2 }] }), false);
   });
 
   test("setStatus sets each status with its date rules", () => {
@@ -448,7 +488,7 @@ describe("applyOp", () => {
       { kind: "react", itemId: "zzz", target: "S", by: "L", reaction: "like", add: true },
       { kind: "editItem", itemId: "zzz", fields, date: null },
       { kind: "setStatus", itemId: "zzz", status: "watched", date: null },
-      { kind: "setSeason", itemId: "zzz", season: 1 },
+      { kind: "setSeasonWatched", itemId: "zzz", season: 1, watched: true },
       { kind: "setTmdbSeasons", itemId: "zzz", seasons: [{ number: 1, episodes: 8, year: 2020 }] },
       { kind: "deleteItem", itemId: "zzz" },
       { kind: "setCategoryColor", key: "zzz", color: "#fff" },
@@ -498,8 +538,8 @@ describe("describeOp", () => {
 
   test("setStatus and batch", () => {
     assert.equal(d({ kind: "setStatus", itemId: "dune", status: "watched", date: null }), 'Set "Dune" status to watched');
-    assert.equal(d({ kind: "setSeason", itemId: "other", season: 3 }), 'Set "Other" season 3');
-    assert.equal(d({ kind: "setSeason", itemId: "other", season: null }), 'Clear "Other" season');
+    assert.equal(d({ kind: "setSeasonWatched", itemId: "other", season: 3, watched: true }), 'Mark "Other" season 3 watched');
+    assert.equal(d({ kind: "setSeasonWatched", itemId: "other", season: 3, watched: false }), 'Unmark "Other" season 3');
     assert.equal(d({ kind: "setTmdbSeasons", itemId: "other", seasons: [] }), 'Update "Other" seasons from TMDB');
     assert.equal(
       d({ kind: "batch", ops: [{ kind: "markWatched", itemId: "dune", date: "2026-01-01" }, { kind: "rate", itemId: "dune", person: "S", rating: 5 }] }),
@@ -523,7 +563,7 @@ describe("describeOp", () => {
 describe("isOp", () => {
   const kinds = [
     "addItem", "restoreItem", "markWatched", "unmarkWatched", "rate", "setComment", "addReply", "editReply",
-    "deleteReply", "react", "editItem", "setStatus", "setSeason", "setTmdbSeasons", "deleteItem", "addCategory", "setCategoryColor", "renameCategory", "deleteCategory"
+    "deleteReply", "react", "editItem", "setStatus", "setSeasonWatched", "setTmdbSeasons", "deleteItem", "addCategory", "setCategoryColor", "renameCategory", "deleteCategory"
   ];
 
   test("accepts every kind", () => {
