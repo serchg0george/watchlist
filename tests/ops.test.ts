@@ -154,6 +154,23 @@ describe("applyOp", () => {
     assert.deepEqual(twice, once);
   });
 
+  test("addReply to the item id adds a top-level comment, and replies can target it", () => {
+    const data = makeData();
+    applyOp(data, { kind: "addReply", itemId: "dune", reply: { id: "t1", to: "dune", by: "L", text: "second", at: "2026-02-02" } }, "bob");
+    applyOp(data, { kind: "addReply", itemId: "dune", reply: { id: "t2", to: "t1", by: "S", text: "reply", at: "2026-02-03" } }, "bob");
+    const replies = item(data, "dune").replies;
+    assert.equal(replies.find((r) => r.id === "t1")?.to, "dune");
+    assert.equal(replies.find((r) => r.id === "t2")?.to, "t1");
+  });
+
+  test("deleting a top-level comment re-parents its replies to the item", () => {
+    const data = makeData();
+    applyOp(data, { kind: "addReply", itemId: "dune", reply: { id: "t1", to: "dune", by: "L", text: "second", at: "2026-02-02" } }, "bob");
+    applyOp(data, { kind: "addReply", itemId: "dune", reply: { id: "t2", to: "t1", by: "S", text: "reply", at: "2026-02-03" } }, "bob");
+    applyOp(data, { kind: "deleteReply", itemId: "dune", replyId: "t1", by: "L" }, "bob");
+    assert.equal(item(data, "dune").replies.find((r) => r.id === "t2")?.to, "dune");
+  });
+
   test("addReply to a missing comment is ignored", () => {
     const data = makeData();
     const before = clone(data);
@@ -530,6 +547,7 @@ describe("describeOp", () => {
   test("reply and reaction ops", () => {
     assert.equal(d({ kind: "addReply", itemId: "dune", reply: { id: "x", to: "S", by: "L", text: "t", at: "a" } }), 'Reply to S comment on "Dune" as L');
     assert.equal(d({ kind: "addReply", itemId: "dune", reply: { id: "x", to: "r1", by: "S", text: "t", at: "a" } }), 'Reply to reply on "Dune" as S');
+    assert.equal(d({ kind: "addReply", itemId: "dune", reply: { id: "x", to: "dune", by: "L", text: "t", at: "a" } }), 'Comment on "Dune" as L');
     assert.equal(d({ kind: "editReply", itemId: "dune", replyId: "r1", by: "L", text: "t", editedAt: "a" }), 'Edit reply on "Dune"');
     assert.equal(d({ kind: "deleteReply", itemId: "dune", replyId: "r1", by: "L" }), 'Delete reply on "Dune"');
     assert.equal(d({ kind: "react", itemId: "dune", target: "S", by: "L", reaction: "fire", add: true }), 'Add fire reaction to S comment on "Dune" as L');
