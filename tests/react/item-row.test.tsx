@@ -21,13 +21,28 @@ const tvSeasons = [
 const tvTmdb = { id: 42, mediaType: "tv", overview: "Series overview", year: 2020, seasons: tvSeasons };
 
 describe("ItemRow", () => {
-  test("watched card is expanded: full overview without clamp, ratings and comments", () => {
+  test("watched card keeps both ratings visible and opens comments on demand", () => {
     seed([{ id: "w", title: "Seen", status: "watched", ratings: { S: 8, L: 7.5 }, comments: { S: "Good", L: "" }, tmdb }]);
     const { container } = renderLive(() => <ItemRow item={state.data!.items[0]!} />);
-    expect(container.querySelector(".catalog-overview")?.classList.contains("clamp")).toBe(false);
-    expect(container.querySelector(".overview-toggle")).toBeNull();
+    expect(container.querySelector(".catalog-overview")?.classList.contains("clamp")).toBe(true);
     expect(container.querySelectorAll(".rating-line")).toHaveLength(2);
+    expect(screen.queryByText("Good")).toBeNull();
+    const comments = screen.getByRole("button", { name: "Комментарии (1)" });
+    expect(comments.getAttribute("aria-expanded")).toBe("false");
+    fireEvent.click(comments);
     expect(screen.getByText("Good")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Скрыть комментарии" }));
+    expect(screen.queryByText("Good")).toBeNull();
+    expect(container.querySelectorAll(".rating-line")).toHaveLength(2);
+  });
+
+  test("dropped cards open only the requested discussion", () => {
+    seed(["a", "b"].map(id => ({ id, title: id, status: "dropped", comments: { S: "Text " + id }, tmdb })));
+    renderLive(() => <>{state.data!.items.map(item => <ItemRow key={item.id} item={item} />)}</>);
+    const toggles = screen.getAllByRole("button", { name: "Комментарии (1)" });
+    fireEvent.click(toggles[1]!);
+    expect(screen.queryByText("Text a")).toBeNull();
+    expect(screen.getByText("Text b")).toBeTruthy();
   });
 
   test("collapse toggle hides the body and survives re-renders", () => {
