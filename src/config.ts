@@ -12,14 +12,14 @@ export const LS_DATA_CACHE = "watchlist.dataCache";
 
 export const PEOPLE: readonly Person[] = ["S", "L"];
 export const REACTION_KINDS: readonly ReactionKindInfo[] = [
-  { key: "like", emoji: "👍", label: "Нравится" },
-  { key: "fire", emoji: "🔥", label: "Огонь" },
-  { key: "heart", emoji: "❤️", label: "Люблю" },
-  { key: "grin", emoji: "😁", label: "Улыбаюсь" },
-  { key: "eyes", emoji: "👀", label: "Интересно" },
-  { key: "laugh", emoji: "🤣", label: "Очень смешно" },
-  { key: "sad", emoji: "😢", label: "Грустно" },
-  { key: "dislike", emoji: "👎", label: "Не нравится" }
+  { key: "like", label: "Нравится" },
+  { key: "fire", label: "Огонь" },
+  { key: "heart", label: "Люблю" },
+  { key: "grin", label: "Улыбаюсь" },
+  { key: "eyes", label: "Интересно" },
+  { key: "laugh", label: "Очень смешно" },
+  { key: "sad", label: "Грустно" },
+  { key: "dislike", label: "Не нравится" }
 ];
 // Exactly two editors: the repo owner is S, the collaborator (any other login with write access) is L.
 export const OWNER_LOGIN = "serchg0george";

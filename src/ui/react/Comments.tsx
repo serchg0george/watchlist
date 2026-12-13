@@ -7,7 +7,6 @@ import { episodeCode, seasonsOf } from "../../domain/episodes.js";
 import type { Item, Person, Reply } from "../../domain/types.js";
 import { clearDraftAfterSave, draftKey, readDraft, writeDraft } from "../../state/saving.js";
 import { render, state } from "../../state/store.js";
-import { currentTitle } from "./titleRoute.js";
 
 interface CommentEditorProps {
   person: Person | "";
@@ -77,7 +76,6 @@ interface CommentActionsProps { item: Item; target: string; author: Person; canE
 
 function CommentActions({ item, target, author, canEdit, isReply }: CommentActionsProps) {
   const mine = canEdit && state.person === author;
-  const compact = currentTitle() === item.id;
   const [choosing, setChoosing] = useState(false);
   const map = item.reactions[target] || {};
   const links: ReactNode[] = [];
@@ -93,11 +91,11 @@ function CommentActions({ item, target, author, canEdit, isReply }: CommentActio
   return (
     <div className="comment-controls">
       <div className="reaction-options" role="group" aria-label="Реакции">
-        {compact && canEdit && !mine && <button className="comment-action" type="button" aria-expanded={choosing}
+        {canEdit && !mine && <button className="comment-action" type="button" aria-expanded={choosing}
           onClick={() => setChoosing(!choosing)}>{choosing ? "Свернуть" : "+ Реакция"}</button>}
         {REACTION_KINDS.map((kind) => {
           const count = PEOPLE.filter((p) => map[p]?.includes(kind.key)).length;
-          if (compact && !count && !choosing) return null;
+          if (!count && !choosing) return null;
           const active = canEdit && isPerson(state.person) && !!map[state.person]?.includes(kind.key);
           return (
             <button key={kind.key} type="button" className={`reaction-pill${active ? ` person-${state.person.toLowerCase()}` : ""}`}
@@ -105,7 +103,7 @@ function CommentActions({ item, target, author, canEdit, isReply }: CommentActio
               title={mine ? "Нельзя реагировать на свой комментарий" : canEdit ? kind.label : "Войдите, чтобы реагировать"}
               aria-label={`${kind.label}: ${count}`} aria-pressed={active}
               onClick={() => { reactToComment(item.id, target, kind.key); setChoosing(false); }}>
-              <span className="reaction-emoji" aria-hidden="true">{kind.emoji}</span>
+              <img className="reaction-emoji" src={`emoji/${kind.key}.webp`} width="24" height="24" alt="" draggable={false} />
               {count ? <span className="reaction-count" aria-hidden="true">{count}</span> : null}
             </button>
           );
@@ -209,11 +207,11 @@ export function Comments({ item, canEdit }: { item: Item; canEdit: boolean }) {
   if (topDraft) nodes.push(<div key="draft-top" className="comment-node">{topDraft}</div>);
   else if (canEdit) nodes.push(<button key="add" type="button" className="comment-add" onClick={() => {
     closeEditors(); state.replyDraft = { itemId: item.id, to: item.id }; render();
-  }}>{currentTitle() === item.id ? <>
+  }}>
     Написать комментарий…
     <svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round">
       <path d="m3 3 19 9-19 9 3-9-3-9Zm3 9h15" />
     </svg>
-  </> : "💬 Комментарий"}</button>);
+  </button>);
   return nodes.length ? <div className="comments">{nodes}</div> : null;
 }

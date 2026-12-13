@@ -6,6 +6,7 @@ import { isStatus } from "../../domain/guards.js";
 import type { Item, TmdbMetadata } from "../../domain/types.js";
 import { saves } from "../../state/saving.js";
 import { getTypeLabel, state } from "../../state/store.js";
+import { backdropUrl, cachedTitle, loadTitle } from "../../title-cache.js";
 import { WatchlistTMDB } from "../../tmdb.js";
 import { Comments } from "./Comments.js";
 import { Episodes } from "./Episodes.js";
@@ -70,18 +71,21 @@ function FilmInfo({ item, meta, poster }: { item: Item; meta?: TmdbMetadata; pos
 
 export function TitleDetails({ item }: { item: Item }) {
   const dialog = useRef<HTMLDialogElement>(null);
-  const [extra, setExtra] = useState<TmdbMetadata>();
+  const meta = item.tmdb;
+  const [extra, setExtra] = useState(() => meta && cachedTitle(meta));
+  const [plainImage, setPlainImage] = useState(false);
   const [expanded, setExpanded] = useState(false);
   const [failedBackdrop, setFailedBackdrop] = useState<string>();
   const [failedPoster, setFailedPoster] = useState<string>();
   const series = isSeries(item);
   const editable = !!state.token && !state.selecting;
-  const meta = item.tmdb;
-  const info = extra && extra.id === meta?.id && extra.mediaType === meta.mediaType ? extra : meta;
+  const resolved = extra && extra.id === meta?.id && extra.mediaType === meta.mediaType;
+  const info = resolved ? { ...meta, ...extra } : meta;
   const poster = WatchlistTMDB.safePoster(info?.posterPath);
-  const backdrop = WatchlistTMDB.safePoster(info?.backdropPath);
+  const backdrop = WatchlistTMDB.safePoster(meta?.backdropPath || info?.backdropPath);
   const wide = backdrop && backdrop !== failedBackdrop ? backdrop : null;
   const cover = poster && poster !== failedPoster ? poster : null;
+  const pending = meta && !resolved && !wide;
   const count = PEOPLE.filter(p => item.comments[p]).length + item.replies.length;
   const duration = info?.runtime;
   const seasonCount = seasonsOf(item).length;
@@ -103,16 +107,14 @@ export function TitleDetails({ item }: { item: Item }) {
   }, []);
 
   useEffect(() => {
-    if (!meta || !Number.isSafeInteger(meta.id) || meta.id < 1) return;
-    if (meta.backdropPath && (series ? meta.seasons?.length : meta.cast?.length && meta.director)) return;
-    const controller = new AbortController();
-    const url = `https://www.themoviedb.org/${meta.mediaType}/${meta.id}`;
-    void WatchlistTMDB.lookup(url, controller.signal, true).then(({ tmdb }) => {
-      if (controller.signal.aborted || tmdb.id !== meta.id) return;
-      setExtra({ ...meta, ...tmdb });
+    if (!meta) return;
+    let active = true;
+    void loadTitle(meta).then(tmdb => {
+      if (!active) return;
+      setExtra(tmdb);
       if (editable && tmdb.seasons?.length && !seasonsOf(item).length) setTmdbSeasons(item.id, tmdb.seasons);
-    }).catch(() => { /* Metadata is optional, including offline and without a TMDB token. */ });
-    return () => controller.abort();
+    }, () => { if (active) setExtra(meta); });
+    return () => { active = false; };
   }, [meta?.id, meta?.mediaType, editable]);
 
   return <dialog ref={dialog} tabIndex={-1} className="title-details" aria-labelledby="detail-heading"
@@ -124,10 +126,11 @@ export function TitleDetails({ item }: { item: Item }) {
           <path d="m4 4 16 16M20 4 4 20" />
         </svg>
       </button></div>
-      <header className="title-hero">
+      <header className="title-hero" aria-busy={!!pending}>
         {wide ? <img className="hero-art" alt="" fetchPriority="high"
-          src={`https://image.tmdb.org/t/p/w1280${wide}`} onError={() => setFailedBackdrop(wide)} /> :
-          cover && <>
+          key={String(plainImage)} crossOrigin={plainImage ? undefined : "anonymous"} src={backdropUrl(wide)}
+          onError={() => plainImage ? setFailedBackdrop(wide) : setPlainImage(true)} /> :
+          !pending && cover && <>
             <img className="hero-blur" alt="" src={`https://image.tmdb.org/t/p/w500${cover}`} />
             <img className="hero-poster" alt={`Постер: ${item.title}`} src={`https://image.tmdb.org/t/p/w500${cover}`}
               onError={() => setFailedPoster(cover)} />
@@ -153,7 +156,7 @@ export function TitleDetails({ item }: { item: Item }) {
       {!!saves.error && <div className="detail-error">Изменения не сохранены. <button className="btn" onClick={() => saves.retry()}>Повторить</button></div>}
       <div className="detail-columns">
         <div>
-          {series ? <Episodes item={item} editable={editable} /> : <FilmInfo item={item} meta={info} poster={wide ? cover : null} />}
+          {series ? <Episodes item={item} editable={editable} /> : <FilmInfo item={item} meta={info} poster={wide || pending ? cover : null} />}
           {item.note && <p className="detail-note">{item.note}</p>}
         </div>
         <section className="detail-discussion">
