@@ -4,6 +4,12 @@ import { progress, seasonsOf } from "../../domain/episodes.js";
 import type { Item } from "../../domain/types.js";
 import { applyAndSave } from "../../state/saving.js";
 
+function Check() {
+  return <svg className="episode-check" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+    <path d="m4 12 6 6L20 5" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" />
+  </svg>;
+}
+
 export function Episodes({ item, editable }: { item: Item; editable: boolean }) {
   const seasons = seasonsOf(item);
   const { total, watched, next } = progress(item);
@@ -23,7 +29,7 @@ export function Episodes({ item, editable }: { item: Item; editable: boolean }) 
     {season && <>
       <div className="season-tabs">
         {seasons.map(s => <button key={s.number} type="button" aria-pressed={s.number === season.number}
-          onClick={() => select(s.number)}>Сезон {s.number}{item.watchedSeasons?.includes(s.number) && " ✓"}</button>)}
+          onClick={() => select(s.number)}>Сезон {s.number}{item.watchedSeasons?.includes(s.number) && <Check />}</button>)}
         {editable && season.episodes > 0 && <button type="button" className="season-all"
           onClick={() => setSeasonWatched(item.id, season.number, !full)}>{full ? "Снять отметки" : "Отметить весь сезон"}</button>}
       </div>
@@ -36,7 +42,7 @@ export function Episodes({ item, editable }: { item: Item; editable: boolean }) 
               aria-label={`Сезон ${season.number}, серия ${n}`}
               aria-current={next?.season === season.number && next.number === n ? "step" : undefined}
               onClick={() => { select(season.number); mark(season.number, n, !done); }}>
-              {done && <span aria-hidden="true">✓ </span>}{n}
+              {done && <Check />}{n}
             </button>;
           })}
         </div>}
@@ -46,7 +52,7 @@ export function Episodes({ item, editable }: { item: Item; editable: boolean }) 
           {editable && <button type="button" className="btn btn-primary" onClick={() => {
             select(undefined);
             mark(next.season, next.number, true);
-          }}>✓ Отметить серию</button>}
+          }}><Check />Отметить серию</button>}
         </> : <>
           <strong>Все серии просмотрены</strong>
           {editable && item.status !== "watched" && <button type="button" className="btn btn-primary"

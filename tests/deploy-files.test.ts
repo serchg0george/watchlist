@@ -17,3 +17,10 @@ test("deploy.yml publishes dist/ and every runtime file is built into it", () =>
 
   assert.deepEqual(required.filter((p) => !builtByTsc.has(p) && !existsSync(`public/${p}`)), []);
 });
+
+test("the stylesheet goes through Vite so browsers cannot reuse a previous release's style.css", () => {
+  const html = readFileSync("index.html", "utf8");
+  assert.match(html, /rel="stylesheet" href="\/src\/style\.css"/);
+  assert.ok(existsSync("src/style.css"));
+  assert.ok(!existsSync("public/style.css"));
+});

@@ -209,6 +209,11 @@ export function Comments({ item, canEdit }: { item: Item; canEdit: boolean }) {
   if (topDraft) nodes.push(<div key="draft-top" className="comment-node">{topDraft}</div>);
   else if (canEdit) nodes.push(<button key="add" type="button" className="comment-add" onClick={() => {
     closeEditors(); state.replyDraft = { itemId: item.id, to: item.id }; render();
-  }}>{currentTitle() === item.id ? "Написать комментарий…" : "💬 Комментарий"}</button>);
+  }}>{currentTitle() === item.id ? <>
+    Написать комментарий…
+    <svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round">
+      <path d="m3 3 19 9-19 9 3-9-3-9Zm3 9h15" />
+    </svg>
+  </> : "💬 Комментарий"}</button>);
   return nodes.length ? <div className="comments">{nodes}</div> : null;
 }
