@@ -37,13 +37,18 @@ function Ratings({ item, editable }: { item: Item; editable: boolean }) {
   </div>;
 }
 
-function FilmInfo({ item, meta }: { item: Item; meta?: TmdbMetadata }) {
-  const poster = WatchlistTMDB.safePoster(meta?.posterPath);
+function ExternalLink() {
+  return <svg width="1em" height="1em" viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
+    <path d="M4 16 16 4M5 4h11v11" />
+  </svg>;
+}
+
+function FilmInfo({ item, meta, poster }: { item: Item; meta?: TmdbMetadata; poster: string | null }) {
   const fields = [
     ["Режиссёр", meta?.director],
     ["В ролях", meta?.cast?.join(", ")],
     ["Жанры", item.genres.join(", ")],
-    ["Добавлено", item.addedAt],
+    ["Добавлено", item.status !== "watched" && item.addedAt],
     ["Посмотрели", item.status === "watched" && item.watchedAt]
   ];
   return <section>
@@ -55,8 +60,8 @@ function FilmInfo({ item, meta }: { item: Item; meta?: TmdbMetadata }) {
           <dt>{name}</dt><dd>{name === "Добавлено" || name === "Посмотрели" ? String(value).split("-").reverse().join(".") : value}</dd>
         </div>)}</dl>
         {meta && <div className="detail-links">
-          {meta.imdbId && /^tt\d+$/.test(meta.imdbId) && <a className="btn" target="_blank" rel="noopener noreferrer" href={`https://www.imdb.com/title/${meta.imdbId}/`}>IMDb ↗</a>}
-          <a className="btn" target="_blank" rel="noopener noreferrer" href={`https://www.themoviedb.org/${meta.mediaType}/${meta.id}`}>TMDB ↗</a>
+          {meta.imdbId && /^tt\d+$/.test(meta.imdbId) && <a className="btn" target="_blank" rel="noopener noreferrer" href={`https://www.imdb.com/title/${meta.imdbId}/`}>IMDb <ExternalLink /></a>}
+          <a className="btn" target="_blank" rel="noopener noreferrer" href={`https://www.themoviedb.org/${meta.mediaType}/${meta.id}`}>TMDB <ExternalLink /></a>
         </div>}
       </div>
     </div>
@@ -67,18 +72,22 @@ export function TitleDetails({ item }: { item: Item }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [extra, setExtra] = useState<TmdbMetadata>();
   const [expanded, setExpanded] = useState(false);
-  const [failed, setFailed] = useState(false);
+  const [failedBackdrop, setFailedBackdrop] = useState<string>();
+  const [failedPoster, setFailedPoster] = useState<string>();
   const series = isSeries(item);
   const editable = !!state.token && !state.selecting;
   const meta = item.tmdb;
   const info = extra && extra.id === meta?.id && extra.mediaType === meta.mediaType ? extra : meta;
   const poster = WatchlistTMDB.safePoster(info?.posterPath);
   const backdrop = WatchlistTMDB.safePoster(info?.backdropPath);
-  const image = backdrop || poster;
+  const wide = backdrop && backdrop !== failedBackdrop ? backdrop : null;
+  const cover = poster && poster !== failedPoster ? poster : null;
   const count = PEOPLE.filter(p => item.comments[p]).length + item.replies.length;
   const duration = info?.runtime;
   const seasonCount = seasonsOf(item).length;
-  const overview = info?.overview || "";
+  const overview = info?.overview?.trim() || "";
+  const sentence = overview.match(/^.{90,190}?[.!?](?=\s)/u)?.[0];
+  const summary = overview.length > 200 ? sentence ?? overview.slice(0, 180).replace(/\s+\S*$/, "").trimEnd() + "…" : overview;
   const metadata = [info?.originalTitle !== item.title && info?.originalTitle, info?.year,
     series && seasonCount ? `${seasonCount} ${seasonWord(seasonCount)}` : getTypeLabel(item.type),
     duration && duration > 0 ? (series ? `${duration} мин / серия` :
@@ -89,6 +98,7 @@ export function TitleDetails({ item }: { item: Item }) {
     const node = dialog.current!;
     const y = window.scrollY;
     node.showModal();
+    node.focus({ preventScroll: true });
     return () => { node.close(); window.scrollTo(0, y); };
   }, []);
 
@@ -100,23 +110,32 @@ export function TitleDetails({ item }: { item: Item }) {
     void WatchlistTMDB.lookup(url, controller.signal, true).then(({ tmdb }) => {
       if (controller.signal.aborted || tmdb.id !== meta.id) return;
       setExtra({ ...meta, ...tmdb });
-      setFailed(false);
       if (editable && tmdb.seasons?.length && !seasonsOf(item).length) setTmdbSeasons(item.id, tmdb.seasons);
     }).catch(() => { /* Metadata is optional, including offline and without a TMDB token. */ });
     return () => controller.abort();
   }, [meta?.id, meta?.mediaType, editable]);
 
-  return <dialog ref={dialog} className="title-details" aria-labelledby="detail-heading"
+  return <dialog ref={dialog} tabIndex={-1} className="title-details" aria-labelledby="detail-heading"
     onCancel={e => { e.preventDefault(); dismissTitle(); }}
     onClick={e => { if (e.target === e.currentTarget) dismissTitle(); }}>
     <div className="detail-shell">
-      <div className="detail-close-wrap"><button type="button" className="detail-close" aria-label="Закрыть" onClick={dismissTitle}>×</button></div>
+      <div className="detail-close-wrap"><button type="button" className="detail-close" aria-label="Закрыть" onClick={dismissTitle}>
+        <svg width="26" height="26" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
+          <path d="m4 4 16 16M20 4 4 20" />
+        </svg>
+      </button></div>
       <header className="title-hero">
-        {image && !failed && <img className={backdrop ? "hero-art" : "hero-art poster-art"} alt=""
-          src={`https://image.tmdb.org/t/p/${backdrop ? "w1280" : "w500"}${image}`} onError={() => setFailed(true)} />}
+        {wide ? <img className="hero-art" alt="" fetchPriority="high"
+          src={`https://image.tmdb.org/t/p/w1280${wide}`} onError={() => setFailedBackdrop(wide)} /> :
+          cover && <>
+            <img className="hero-blur" alt="" src={`https://image.tmdb.org/t/p/w500${cover}`} />
+            <img className="hero-poster" alt={`Постер: ${item.title}`} src={`https://image.tmdb.org/t/p/w500${cover}`}
+              onError={() => setFailedPoster(cover)} />
+          </>}
         <div className="hero-content">
           <label className="title-status">
-            {item.status === "watched" ? "✓" : "●"} {STATUS_LABELS[item.status]}{editable && " ▾"}
+            <span aria-hidden="true">{item.status === "watched" ? "✓" : "●"}</span>{STATUS_LABELS[item.status]}
+            {editable && <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 6l5 5 5-5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" /></svg>}
             {editable && <select aria-label="Статус" value={item.status} onChange={e => {
               if (isStatus(e.target.value) && e.target.value !== item.status) setStatus(item.id, e.target.value);
             }}>
@@ -125,8 +144,8 @@ export function TitleDetails({ item }: { item: Item }) {
           </label>
           <h2 id="detail-heading">{item.title}</h2>
           <div className="title-meta">{metadata}</div>
-          {overview && <p>{!expanded && overview.length > 230 ? overview.slice(0, 230) + "…" : overview}
-            {overview.length > 230 && <button className="link-btn" type="button" onClick={() => setExpanded(!expanded)}>{expanded ? "Свернуть" : "Ещё"}</button>}
+          {overview && <p>{expanded ? overview : summary}
+            {summary !== overview && <button aria-expanded={expanded} className="link-btn" type="button" onClick={() => setExpanded(!expanded)}>{expanded ? "Свернуть" : "Ещё"}</button>}
           </p>}
           <Ratings item={item} editable={editable} />
         </div>
@@ -134,7 +153,7 @@ export function TitleDetails({ item }: { item: Item }) {
       {!!saves.error && <div className="detail-error">Изменения не сохранены. <button className="btn" onClick={() => saves.retry()}>Повторить</button></div>}
       <div className="detail-columns">
         <div>
-          {series ? <Episodes item={item} editable={editable} /> : <FilmInfo item={item} meta={info} />}
+          {series ? <Episodes item={item} editable={editable} /> : <FilmInfo item={item} meta={info} poster={wide ? cover : null} />}
           {item.note && <p className="detail-note">{item.note}</p>}
         </div>
         <section className="detail-discussion">

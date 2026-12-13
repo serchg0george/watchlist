@@ -38,7 +38,7 @@ function serviceWorker(): Plugin {
 }
 
 // The site is published under /watchlist/ on GitHub Pages, so every emitted URL carries that base.
-// Static files (manifest.json, icons/, style.css) live in public/ and are copied into dist/ as-is.
+// Keep CSS in src/ so each build references the stylesheet by its content hash.
 export default defineConfig({
   base: "/watchlist/",
   define: {
