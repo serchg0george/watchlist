@@ -140,6 +140,16 @@ export const WatchlistTMDB = ((): WatchlistTMDBApi => {
     }
     return seasons;
   }
+  function credits(raw: unknown): Pick<TmdbSelection["tmdb"], "director" | "cast"> {
+    const data = asRecord(raw);
+    const names = (list: unknown, job?: string): string[] => Array.isArray(list) ? list.flatMap(value => {
+      const row = asRecord(value);
+      return typeof row?.name === "string" && (!job || row.job === job) ? [row.name] : [];
+    }) : [];
+    const cast = names(data?.cast).slice(0, 5);
+    const director = names(data?.crew, "Director").join(", ");
+    return { ...(cast.length ? { cast } : {}), ...(director ? { director } : {}) };
+  }
   function asMetadata(raw: unknown, mediaType: MediaType): TmdbSelection {
     const rawObj = asRecord(raw);
     if (!rawObj || typeof rawObj.id !== "number" || !Number.isSafeInteger(rawObj.id) || rawObj.id <= 0 || !["movie", "tv"].includes(mediaType)) {
@@ -153,6 +163,7 @@ export const WatchlistTMDB = ((): WatchlistTMDBApi => {
       ? rawObj.runtime
       : epRunTimes.find((value): value is number => typeof value === "number" && Number.isInteger(value) && value > 0);
     const runtime = typeof runtimeRaw === "number" && Number.isInteger(runtimeRaw) && runtimeRaw > 0 ? runtimeRaw : null;
+    const backdropPath = safePoster(rawObj.backdrop_path);
     const extIds = asRecord(rawObj.external_ids);
     const imdbRaw = rawObj.imdb_id || extIds?.imdb_id;
     const imdbId = typeof imdbRaw === "string" && /^tt\d+$/.test(imdbRaw) ? imdbRaw : undefined;
@@ -166,6 +177,8 @@ export const WatchlistTMDB = ((): WatchlistTMDBApi => {
         year: /^\d{4}-/.test(date) ? Number(date.slice(0, 4)) : null,
         overview: typeof rawObj.overview === "string" ? rawObj.overview : "",
         posterPath: safePoster(rawObj.poster_path),
+        ...(backdropPath ? { backdropPath } : {}),
+        ...credits(rawObj.credits),
         runtime,
         ...(imdbId ? { imdbId } : {}),
         ...(seasons ? { seasons } : {})
@@ -216,7 +229,7 @@ export const WatchlistTMDB = ((): WatchlistTMDBApi => {
   async function choose(id: number, mediaType: MediaType): Promise<void> {
     await run(async (signal, current) => {
       message("Загружаю подробности…");
-      const raw = await request(`/${mediaType}/${id}`, { append_to_response: "external_ids" }, signal);
+      const raw = await request(`/${mediaType}/${id}`, { append_to_response: mediaType === "movie" ? "external_ids,credits" : "external_ids" }, signal);
       if (!current()) return;
       selected = asMetadata(raw, mediaType);
       const preferred = mediaType === "tv" ? "series" : "movie";
@@ -331,6 +344,9 @@ export const WatchlistTMDB = ((): WatchlistTMDBApi => {
           posterPath: safePoster(tmdb.posterPath),
           runtime: typeof tmdb.runtime === "number" && Number.isInteger(tmdb.runtime) ? tmdb.runtime : null,
           ...(typeof tmdb.imdbId === "string" && /^tt\d+$/.test(tmdb.imdbId) ? { imdbId: tmdb.imdbId } : {}),
+          ...(safePoster(tmdb.backdropPath) ? { backdropPath: String(tmdb.backdropPath) } : {}),
+          ...(typeof tmdb.director === "string" ? { director: tmdb.director } : {}),
+          ...(Array.isArray(tmdb.cast) ? { cast: tmdb.cast.filter((v): v is string => typeof v === "string") } : {}),
           ...(seasons ? { seasons } : {})
         },
         genres: Array.isArray(item.genres) ? item.genres.filter((genre): genre is string => typeof genre === "string") : []
@@ -380,7 +396,7 @@ export const WatchlistTMDB = ((): WatchlistTMDBApi => {
     if ("id" in parsed) throw new Error("Для ссылки TMDB используйте загрузку по ссылке.");
     return fetchCandidates(parsed, signal);
   }
-  async function lookup(link: string, signal?: AbortSignal): Promise<TmdbSelection> {
+  async function lookup(link: string, signal?: AbortSignal, withCredits = false): Promise<TmdbSelection> {
     const parsed = parseQuery(link);
     if ("query" in parsed) throw new Error("Нужна ссылка TMDB / IMDb.");
     let mediaType: MediaType;
@@ -402,7 +418,7 @@ export const WatchlistTMDB = ((): WatchlistTMDBApi => {
     } else {
       ({ mediaType, id } = parsed);
     }
-    const raw = await request(`/${mediaType}/${id}`, { append_to_response: "external_ids" }, signal);
+    const raw = await request(`/${mediaType}/${id}`, { append_to_response: withCredits && mediaType === "movie" ? "external_ids,credits" : "external_ids" }, signal);
     return asMetadata(raw, mediaType);
   }
   return { init, parseQuery, asMetadata, lookup, search: searchTitle, safePoster, acknowledgeSave };

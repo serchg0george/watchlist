@@ -6,6 +6,7 @@
 
 import { DEFAULT_TYPES, REACTION_KINDS } from "../config.js";
 import { isPerson } from "./guards.js";
+import { isSeries, reconcileProgress, seasonsOf, setProgress } from "./episodes.js";
 import { commentAuthor, replyTargetExists } from "./items.js";
 import { normalizeGenres } from "./normalize.js";
 import type { CategoryType, Item, Person, ReactionKind, Reply, Status, TmdbMetadata, TmdbSeason, WatchlistData } from "./types.js";
@@ -34,6 +35,8 @@ export type Op =
   | { kind: "editItem"; itemId: string; fields: ItemFields; date: { field: DateField; value: string } | null; at?: string; tmdb?: TmdbMetadata }
   | { kind: "setStatus"; itemId: string; status: Status; date: string | null; at?: string }
   | { kind: "setSeasonWatched"; itemId: string; season: number; watched: boolean }
+  | { kind: "setEpisodeWatched"; itemId: string; season: number; episode: number; watched: boolean }
+  | { kind: "setManualSeason"; itemId: string; season: number; episodes: number }
   | { kind: "setTmdbSeasons"; itemId: string; seasons: TmdbSeason[] }
   | { kind: "batch"; ops: Exclude<Op, { kind: "batch" }>[] }
   | { kind: "deleteItem"; itemId: string }
@@ -55,15 +58,6 @@ function copy<T>(value: T): T {
 
 function findItem(data: WatchlistData, id: string): Item | undefined {
   return data.items.find((it) => it.id === id);
-}
-
-// Keeps only watched seasons that still exist in the item's tv seasons; drops the field when none are left.
-function pruneWatchedSeasons(it: Item): void {
-  if (it.watchedSeasons === undefined) return;
-  const seasons = it.tmdb?.mediaType === "tv" ? it.tmdb.seasons ?? [] : [];
-  const kept = it.watchedSeasons.filter((n) => seasons.some((s) => s.number === n));
-  if (kept.length) it.watchedSeasons = kept;
-  else delete it.watchedSeasons;
 }
 
 function ensureTypes(data: WatchlistData): CategoryType[] {
@@ -169,6 +163,7 @@ export function applyOp(data: WatchlistData, op: Op, login: string): void {
     case "editItem": {
       const it = findItem(data, op.itemId);
       if (!it) return;
+      const previous = seasonsOf(it);
       const changed = it.status !== op.fields.status;
       it.title = op.fields.title;
       it.type = op.fields.type;
@@ -183,34 +178,41 @@ export function applyOp(data: WatchlistData, op: Op, login: string): void {
         const taken = data.items.some((e) => e.id !== it.id && e.tmdb?.id === meta.id && e.tmdb?.mediaType === meta.mediaType);
         if (!taken) {
           it.tmdb = copy(meta);
-          pruneWatchedSeasons(it);
         }
       }
+      if (op.tmdb || it.manualSeasons) reconcileProgress(it, previous);
       it.updatedBy = login;
       return;
     }
-    case "setSeasonWatched": {
-      // Carries the target state, not a toggle, so a replay on a fresher copy gives the same result.
+    case "setSeasonWatched":
+    case "setEpisodeWatched": {
       const it = findItem(data, op.itemId);
       if (!it) return;
-      const current = it.watchedSeasons ?? [];
-      if (op.watched) {
-        const exists = it.tmdb?.mediaType === "tv" && (it.tmdb.seasons ?? []).some((s) => s.number === op.season);
-        if (!exists) return;
-        if (!current.includes(op.season)) it.watchedSeasons = [...current, op.season].sort((a, b) => a - b);
-      } else {
-        const rest = current.filter((n) => n !== op.season);
-        if (rest.length) it.watchedSeasons = rest;
-        else delete it.watchedSeasons;
-      }
+      const season = seasonsOf(it).find(s => s.number === op.season);
+      if (!season) return;
+      const episode = op.kind === "setEpisodeWatched" ? op.episode : undefined;
+      if (episode !== undefined && (!Number.isInteger(episode) || episode < 1 || episode > season.episodes)) return;
+      setProgress(it, season, op.watched, episode);
+      it.updatedBy = login;
+      return;
+    }
+    case "setManualSeason": {
+      const it = findItem(data, op.itemId);
+      if (!it || !isSeries(it) || it.tmdb?.seasons?.length || !Number.isSafeInteger(op.season) || op.season < 1 ||
+          !Number.isInteger(op.episodes) || op.episodes < 1 || op.episodes > 10000) return;
+      const previous = seasonsOf(it);
+      it.manualSeasons = [...previous.filter(s => s.number !== op.season),
+        { number: op.season, episodes: op.episodes, year: null }].sort((a, b) => a.number - b.number);
+      reconcileProgress(it, previous);
       it.updatedBy = login;
       return;
     }
     case "setTmdbSeasons": {
       const it = findItem(data, op.itemId);
       if (!it?.tmdb || it.tmdb.mediaType !== "tv") return;
+      const previous = seasonsOf(it);
       it.tmdb = { ...it.tmdb, seasons: copy(op.seasons) };
-      pruneWatchedSeasons(it);
+      reconcileProgress(it, previous);
       it.updatedBy = login;
       return;
     }
@@ -294,6 +296,8 @@ export function describeOp(op: Op, data: WatchlistData): string {
       : `Remove ${op.reaction} reaction from ${target(op.target)} on "${title(op.itemId)}" as ${op.by}`;
     case "editItem": return op.tmdb ? `Update "${op.fields.title}" from TMDB` : `Edit "${op.fields.title}"`;
     case "setStatus": return `Set "${title(op.itemId)}" status to ${op.status}`;
+    case "setEpisodeWatched": return `${op.watched ? "Mark" : "Unmark"} "${title(op.itemId)}" S${op.season}E${op.episode}`;
+    case "setManualSeason": return `Set "${title(op.itemId)}" season ${op.season} length`;
     case "setSeasonWatched": return op.watched
       ? `Mark "${title(op.itemId)}" season ${op.season} watched`
       : `Unmark "${title(op.itemId)}" season ${op.season}`;
@@ -313,7 +317,7 @@ export function describeOp(op: Op, data: WatchlistData): string {
 
 const OP_KINDS: readonly OpKind[] = [
   "addItem", "restoreItem", "markWatched", "unmarkWatched", "rate", "setComment", "addReply", "editReply",
-  "deleteReply", "react", "editItem", "setStatus", "setSeasonWatched", "setTmdbSeasons", "batch", "deleteItem", "addCategory", "setCategoryColor", "renameCategory", "deleteCategory"
+  "deleteReply", "react", "editItem", "setStatus", "setSeasonWatched", "setEpisodeWatched", "setManualSeason", "setTmdbSeasons", "batch", "deleteItem", "addCategory", "setCategoryColor", "renameCategory", "deleteCategory"
 ];
 
 /** Shallow shape check for ops restored from storage; anything unknown (including the retired setSeason) is dropped. */

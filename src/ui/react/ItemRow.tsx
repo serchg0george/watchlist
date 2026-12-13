@@ -5,6 +5,8 @@ import { PEOPLE, STATUSES, STATUS_LABELS } from "../../config.js";
 import type { Item, Status, TmdbMetadata, TmdbSeason } from "../../domain/types.js";
 import { collapsedCards, expandedOverviews, getTypeColor, getTypeLabel, openComments, render, selectedIds, state } from "../../state/store.js";
 import { WatchlistTMDB } from "../../tmdb.js";
+import { episodeCode, progress } from "../../domain/episodes.js";
+import { currentTitle, openTitle, titleHref } from "./titleRoute.js";
 import { Comments } from "./Comments.js";
 import { Editor } from "./Editor.js";
 import { Stars } from "./Stars.js";
@@ -173,7 +175,8 @@ export function ItemRow({ item }: { item: Item }) {
     <label key="check" className="check-wrap">
       <input type="checkbox" className="item-check" aria-label={`Просмотрено: ${item.title}`} checked={isFinished} disabled={!canEdit || selecting} onChange={() => toggleWatched(item.id)} />
     </label>,
-    <span key="title" className="item-title">{item.title}</span>,
+    selecting ? <span key="title" className="item-title">{item.title}</span> :
+      <a key="title" className="item-title" href={titleHref(item.id)} onClick={openTitle}>{item.title}</a>,
     <span key="type" className="badge badge-type" style={{ "--cat-color": getTypeColor(item.type) } as CSSProperties}>{getTypeLabel(item.type)}</span>
   );
   if (item.status === "watching" || item.status === "dropped") {
@@ -183,6 +186,13 @@ export function ItemRow({ item }: { item: Item }) {
     head.push(<button key="collapse" type="button" className="link-btn card-toggle" aria-expanded={!collapsed} onClick={() => toggleIn(collapsedCards, item.id)}>{collapsed ? "Развернуть" : "Свернуть"}</button>);
   }
 
+  const { next, watched, total } = progress(item);
+  if (total && !selecting) body.push(
+    <a key="progress" className="series-summary" href={titleHref(item.id)} onClick={openTitle}>
+      {next ? episodeCode(next.season, next.number) : "Все серии"} · {watched}/{total}
+      <progress value={watched} max={total} />
+    </a>
+  );
   if (item.note) body.push(<span key="note" className="item-note">{item.note}</span>);
   if (item.genres?.length) body.push(<span key="genres" className="item-genres">{item.genres.join(" · ")}</span>);
   const meta = item.tmdb;
@@ -191,14 +201,15 @@ export function ItemRow({ item }: { item: Item }) {
     const poster = typeof meta.posterPath === "string" && /^\/[a-zA-Z0-9_-]+\.(jpg|png|webp)$/.test(meta.posterPath) ? meta.posterPath : null;
     body.push(
       <div key="catalog" className="catalog-info">
-        {poster && <Poster path={poster} title={item.title} />}
+        {poster && (selecting ? <Poster path={poster} title={item.title} /> :
+          <a className="poster-link" href={titleHref(item.id)} onClick={openTitle}><Poster path={poster} title={item.title} /></a>)}
         <div className="catalog-description">
           <Overview item={item} text={meta.overview || "Описание пока отсутствует."} full={isWatched} />
           <a className="catalog-source" href={`https://www.themoviedb.org/${meta.mediaType}/${meta.id}`} target="_blank" rel="noopener noreferrer">Открыть в TMDB</a>
         </div>
       </div>
     );
-    if (meta.mediaType === "tv") {
+    if (meta.mediaType === "tv" && (!item.manualSeasons?.length || meta.seasons?.length)) {
       body.push(<SeasonTracker key="seasons" item={item} meta={meta} canEdit={canEdit} selecting={selecting} />);
     }
   }
@@ -230,7 +241,7 @@ export function ItemRow({ item }: { item: Item }) {
     const label = commentsExpanded ? "Скрыть комментарии" : commentCount === 0 ? "💬 Комментировать" : `💬 Комментарии (${commentCount})`;
     body.push(<button key="comments-toggle" type="button" className="link-btn comments-toggle" aria-expanded={commentsExpanded} onClick={() => { openComments.set(item.id, !commentsExpanded); render(); }}>{label}</button>);
   }
-  if (commentsExpanded && (commentCount > 0 || canEdit)) body.push(<Comments key="comments" item={item} canEdit={canEdit} />);
+  if (currentTitle() !== item.id && commentsExpanded && (commentCount > 0 || canEdit)) body.push(<Comments key="comments" item={item} canEdit={canEdit} />);
 
   return (
     <div className={`item-row${isSelected ? " selected" : ""}${state.highlightId === item.id ? " highlight" : ""}`} data-id={item.id}>

@@ -3,25 +3,46 @@ import type { CSSProperties, ReactNode } from "react";
 import { addReply, closeEditors, deleteReply, editReply, reactToComment, setComment } from "../../actions.js";
 import { PEOPLE, REACTION_KINDS } from "../../config.js";
 import { isPerson } from "../../domain/guards.js";
+import { episodeCode, seasonsOf } from "../../domain/episodes.js";
 import type { Item, Person, Reply } from "../../domain/types.js";
 import { clearDraftAfterSave, draftKey, readDraft, writeDraft } from "../../state/saving.js";
 import { render, state } from "../../state/store.js";
+import { currentTitle } from "./titleRoute.js";
 
-interface CommentEditorProps { person: Person | ""; text: string; save: (text: string) => void; label: string }
+interface CommentEditorProps {
+  person: Person | "";
+  text: string;
+  save: (text: string, episode?: Reply["episode"], spoiler?: boolean) => void;
+  label: string;
+  item?: Item;
+}
 
-function CommentEditor({ person, text, save, label }: CommentEditorProps) {
+function CommentEditor({ person, text, save, label, item }: CommentEditorProps) {
+  const seasons = item ? seasonsOf(item).filter(s => s.episodes) : [];
   const identity = state.editingReplyId ? `edit-${state.editingReplyId}` : state.replyDraft ? `reply-${state.replyDraft.itemId}-${state.replyDraft.to}` : `comment-${state.commentingId}-${person}`;
   const key = draftKey("comment", identity);
-  const [value, setValue] = useState(() => {
-    const draftText = readDraft(key)?.text;
-    return typeof draftText === "string" ? draftText : text;
+  const [draft, setDraft] = useState(() => {
+    const stored = readDraft(key);
+    return {
+      text: typeof stored?.text === "string" ? stored.text : text,
+      season: typeof stored?.season === "number" ? stored.season : 0,
+      number: typeof stored?.number === "number" ? stored.number : 1,
+      spoiler: stored?.spoiler === true
+    };
   });
+  const { text: value, season, number, spoiler } = draft;
+  const current = seasons.find(s => s.number === season);
+  const update = (fields: Partial<typeof draft>): void => {
+    const next = { ...draft, ...fields };
+    setDraft(next);
+    writeDraft(key, next);
+  };
   const area = useRef<HTMLTextAreaElement>(null);
   useEffect(() => { area.current?.focus(); }, []);
   const submit = (): void => {
-    const snapshot = { text: value };
+    const snapshot = draft;
     writeDraft(key, snapshot);
-    save(value.trim());
+    save(value.trim(), current ? { season, number } : undefined, spoiler);
     clearDraftAfterSave(key, snapshot);
   };
   const cancel = (): void => { closeEditors(); render(); };
@@ -29,11 +50,21 @@ function CommentEditor({ person, text, save, label }: CommentEditorProps) {
     <div className={`comment-line person-${person.toLowerCase()} mine`}>
       <span className="person-tag">{person}</span>
       <textarea ref={area} className="comment-input" rows={2} placeholder={label} aria-label={label} value={value}
-        onChange={(e) => { setValue(e.target.value); writeDraft(key, { text: e.target.value }); }}
+        onChange={e => update({ text: e.target.value })}
         onKeyDown={(e) => {
           if ((e.ctrlKey || e.metaKey) && e.key === "Enter") { e.preventDefault(); submit(); }
           else if (e.key === "Escape") { e.preventDefault(); cancel(); }
         }} />
+      {item && <div className="comment-actions episode-options">
+        {seasons.length > 0 && <select aria-label="Сезон комментария" value={season} onChange={e => update({ season: Number(e.target.value), number: 1 })}>
+          <option value={0}>Без привязки</option>
+          {seasons.map(s => <option key={s.number} value={s.number}>Сезон {s.number}</option>)}
+        </select>}
+        {current && <select aria-label="Серия комментария" value={number} onChange={e => update({ number: Number(e.target.value) })}>
+          {Array.from({ length: current.episodes }, (_, i) => <option key={i} value={i + 1}>Серия {i + 1}</option>)}
+        </select>}
+        <label><input type="checkbox" checked={spoiler} onChange={e => update({ spoiler: e.target.checked })} /> Спойлер</label>
+      </div>}
       <div className="comment-actions">
         <button type="button" className="btn btn-primary" onClick={submit}>Сохранить</button>
         <button type="button" className="btn" onClick={cancel}>Отмена</button>
@@ -46,6 +77,8 @@ interface CommentActionsProps { item: Item; target: string; author: Person; canE
 
 function CommentActions({ item, target, author, canEdit, isReply }: CommentActionsProps) {
   const mine = canEdit && state.person === author;
+  const compact = currentTitle() === item.id;
+  const [choosing, setChoosing] = useState(false);
   const map = item.reactions[target] || {};
   const links: ReactNode[] = [];
   if (canEdit) {
@@ -60,15 +93,18 @@ function CommentActions({ item, target, author, canEdit, isReply }: CommentActio
   return (
     <div className="comment-controls">
       <div className="reaction-options" role="group" aria-label="Реакции">
+        {compact && canEdit && !mine && <button className="comment-action" type="button" aria-expanded={choosing}
+          onClick={() => setChoosing(!choosing)}>{choosing ? "Свернуть" : "+ Реакция"}</button>}
         {REACTION_KINDS.map((kind) => {
           const count = PEOPLE.filter((p) => map[p]?.includes(kind.key)).length;
+          if (compact && !count && !choosing) return null;
           const active = canEdit && isPerson(state.person) && !!map[state.person]?.includes(kind.key);
           return (
             <button key={kind.key} type="button" className={`reaction-pill${active ? ` person-${state.person.toLowerCase()}` : ""}`}
               disabled={!canEdit || mine}
               title={mine ? "Нельзя реагировать на свой комментарий" : canEdit ? kind.label : "Войдите, чтобы реагировать"}
               aria-label={`${kind.label}: ${count}`} aria-pressed={active}
-              onClick={() => reactToComment(item.id, target, kind.key)}>
+              onClick={() => { reactToComment(item.id, target, kind.key); setChoosing(false); }}>
               <span className="reaction-emoji" aria-hidden="true">{kind.emoji}</span>
               {count ? <span className="reaction-count" aria-hidden="true">{count}</span> : null}
             </button>
@@ -101,7 +137,7 @@ export function Comments({ item, canEdit }: { item: Item; canEdit: boolean }) {
   // A draft aimed at the item itself is a new top-level comment; anything else is a reply.
   const draftFor = (target: string): ReactNode =>
     canEdit && state.replyDraft?.itemId === item.id && state.replyDraft.to === target
-      ? <CommentEditor key={`draft-${target}`} person={state.person} text="" save={(text) => addReply(item.id, target, text)} label={target === item.id ? "Ваш комментарий…" : "Ваш ответ…"} />
+      ? <CommentEditor key={`draft-${target}`} person={state.person} item={item} text="" save={(text, episode, spoiler) => addReply(item.id, target, text, episode, spoiler)} label={target === item.id ? "Ваш комментарий…" : "Ваш ответ…"} />
       : null;
   // Flatten the tree so the visual indent can stop growing after level three.
   // Track reply objects to render malformed cycles/duplicate ids without looping or losing text.
@@ -121,7 +157,10 @@ export function Comments({ item, canEdit }: { item: Item; canEdit: boolean }) {
             : <>
               <div className={`comment-line person-${reply.by.toLowerCase()}`}>
                 <span className="person-tag">{reply.by}</span>
-                <span className="comment-text">{reply.text}</span>
+                <div className="comment-text">
+                  {reply.episode && <strong className="episode-label">{episodeCode(reply.episode.season, reply.episode.number)} </strong>}
+                  {reply.spoiler ? <details><summary>Показать спойлер</summary>{reply.text}</details> : reply.text}
+                </div>
                 <span className="reply-date">{`${replyDate(reply.at)}${reply.editedAt ? " (изм.)" : ""}`}</span>
               </div>
               <CommentActions item={item} target={reply.id} author={reply.by} canEdit={canEdit} isReply />
@@ -168,6 +207,8 @@ export function Comments({ item, canEdit }: { item: Item; canEdit: boolean }) {
   for (const reply of sorted) if (!visited.has(reply)) appendReplies([reply], 1);
   const topDraft = draftFor(item.id);
   if (topDraft) nodes.push(<div key="draft-top" className="comment-node">{topDraft}</div>);
-  else if (canEdit) nodes.push(<button key="add" type="button" className="comment-add" onClick={() => { closeEditors(); state.replyDraft = { itemId: item.id, to: item.id }; render(); }}>💬 Комментарий</button>);
+  else if (canEdit) nodes.push(<button key="add" type="button" className="comment-add" onClick={() => {
+    closeEditors(); state.replyDraft = { itemId: item.id, to: item.id }; render();
+  }}>{currentTitle() === item.id ? "Написать комментарий…" : "💬 Комментарий"}</button>);
   return nodes.length ? <div className="comments">{nodes}</div> : null;
 }

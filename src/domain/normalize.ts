@@ -1,5 +1,6 @@
 import { DEFAULT_TYPES, PALETTE_PRESETS, REACTION_KINDS } from "../config.js";
 import { todayStr } from "./dates.js";
+import { reconcileProgress, seasonsOf } from "./episodes.js";
 import { asRecord, isPerson, isRating, isStatus } from "./guards.js";
 import type { CategoryType, Comments, Item, Person, Ratings, ReactionKind, Reactions, Reply, WatchlistData } from "./types.js";
 
@@ -27,6 +28,8 @@ export function normalizeReplies(it: Record<string, unknown>): Reply[] {
     const reply: Reply = { ...r, id: r.id, by: r.by, to: r.to, at: r.at, text: r.text.trim() };
     if (typeof r.editedAt === "string") reply.editedAt = r.editedAt;
     else delete reply.editedAt;
+    if (!Number.isSafeInteger(reply.episode?.season) || !Number.isSafeInteger(reply.episode?.number)) delete reply.episode;
+    if (reply.spoiler !== true) delete reply.spoiler;
     return [reply];
   });
 }
@@ -94,7 +97,7 @@ export function normalize(raw: unknown): WatchlistData {
     const it = asRecord(raw0) ?? {};
     // `season` (a single current season) was replaced by watchedSeasons and is dropped.
     const { statusAt, season: _legacySeason, watchedSeasons, ...rest } = it;
-    return {
+    const item: Item = {
       ...rest,
       ...(typeof statusAt === "string" && statusAt ? { statusAt } : {}),
       ...(Array.isArray(watchedSeasons) ? { watchedSeasons: normalizeWatchedSeasons(watchedSeasons) } : {}),
@@ -113,6 +116,8 @@ export function normalize(raw: unknown): WatchlistData {
       droppedAt: typeof it.droppedAt === "string" && it.droppedAt ? it.droppedAt : null,
       updatedBy: String(it.updatedBy ?? "")
     };
+    if (it.watchedEpisodes !== undefined) reconcileProgress(item, seasonsOf(item));
+    return item;
   });
   return Object.assign(data, { version: Number.isInteger(data.version) ? Number(data.version) : 1, types, items });
 }
