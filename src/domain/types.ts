@@ -25,6 +25,8 @@ export interface Reply {
   text: string;
   at: string;
   editedAt?: string;
+  episode?: { season: number; number: number };
+  spoiler?: boolean;
 }
 
 export type Reactions = Record<string, Partial<Record<Person, ReactionKind[]>>>;
@@ -44,6 +46,9 @@ export interface TmdbMetadata {
   posterPath: string | null;
   runtime: number | null;
   imdbId?: string;
+  backdropPath?: string;
+  director?: string;
+  cast?: string[];
   seasons?: TmdbSeason[];
 }
 
@@ -67,6 +72,9 @@ export interface Item {
   tmdb?: TmdbMetadata;
   /** Watched seasons of a series: sorted unique numbers from tmdb.seasons, shared by S and L. */
   watchedSeasons?: number[];
+  /** Partial seasons only. Completed ones use watchedSeasons for backwards compatibility. */
+  watchedEpisodes?: Record<number, number[]>;
+  manualSeasons?: TmdbSeason[];
 }
 
 export interface WatchlistData {
@@ -110,7 +118,7 @@ export interface WatchlistTMDBApi {
   init: (options: TmdbHooks) => void;
   parseQuery: (value: string) => ParsedQuery;
   asMetadata: (raw: unknown, mediaType: MediaType) => TmdbSelection;
-  lookup: (link: string, signal?: AbortSignal) => Promise<TmdbSelection>;
+  lookup: (link: string, signal?: AbortSignal, withCredits?: boolean) => Promise<TmdbSelection>;
   search: (query: string, signal?: AbortSignal) => Promise<TmdbCandidate[]>;
   safePoster: (path: unknown) => string | null;
   acknowledgeSave: () => void;

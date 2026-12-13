@@ -1,5 +1,6 @@
 import { PALETTE_PRESETS, STATUS_LABELS } from "./config.js";
 import { todayStr } from "./domain/dates.js";
+import { seasonsOf } from "./domain/episodes.js";
 import { isPerson, isRating, isReactionKind } from "./domain/guards.js";
 import { commentAuthor, replyTargetExists } from "./domain/items.js";
 import { normalizeGenres } from "./domain/normalize.js";
@@ -101,7 +102,7 @@ export function setStatus(id: string, status: Status): void {
 // No undo toast: a season toggle is undone by clicking it again.
 export function setSeasonWatched(id: string, season: number, watched: boolean): void {
   const item = findItem(id);
-  if (!item || item.tmdb?.mediaType !== "tv" || !item.tmdb.seasons?.some((s) => s.number === season)) return;
+  if (!item || !seasonsOf(item).some(s => s.number === season)) return;
   if ((item.watchedSeasons ?? []).includes(season) === watched) return;
   applyAndSave({ kind: "setSeasonWatched", itemId: id, season, watched });
 }
@@ -136,7 +137,7 @@ export function closeEditors(): void {
   state.editingReplyId = null;
 }
 
-export function addReply(id: string, to: string, text: string): void {
+export function addReply(id: string, to: string, text: string, episode?: Reply["episode"], spoiler = false): void {
   const item = findItem(id);
   const by = state.person;
   if (!state.token || !isPerson(by) || !item) return;
@@ -144,6 +145,8 @@ export function addReply(id: string, to: string, text: string): void {
   const trimmed = text.trim();
   if (!trimmed || !replyTargetExists(item, to)) { render(); return; }
   const reply: Reply = { id: newId(), to, by, text: trimmed, at: new Date().toISOString() };
+  if (episode && seasonsOf(item).some(s => s.number === episode.season && episode.number >= 1 && episode.number <= s.episodes)) reply.episode = episode;
+  if (spoiler) reply.spoiler = true;
   applyAndSave({ kind: "addReply", itemId: id, reply });
 }
 

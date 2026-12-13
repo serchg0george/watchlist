@@ -83,7 +83,9 @@ export function validateData(raw: unknown): ValidationResult {
     }
 
     const tmdb = asRecord(item.tmdb);
-    const seasonsRaw = tmdb?.seasons;
+    const manual = (tmdb?.mediaType === "tv" || (!tmdb && (item.type === "series" || item.type === "show"))) &&
+      !(Array.isArray(tmdb?.seasons) && tmdb.seasons.length) && item.manualSeasons !== undefined;
+    const seasonsRaw = manual ? item.manualSeasons : tmdb?.seasons;
     if (seasonsRaw !== undefined) {
       if (!Array.isArray(seasonsRaw)) {
         errors.push(`${at}: tmdb.seasons is not an array.`);
@@ -113,7 +115,7 @@ export function validateData(raw: unknown): ValidationResult {
       const ws = item.watchedSeasons;
       if (!Array.isArray(ws)) {
         errors.push(`${at}: watchedSeasons is not an array.`);
-      } else if (tmdb?.mediaType !== "tv" || !Array.isArray(seasonsRaw)) {
+      } else if ((!manual && tmdb?.mediaType !== "tv") || !Array.isArray(seasonsRaw)) {
         errors.push(`${at}: watchedSeasons is set without tv tmdb.seasons.`);
       } else {
         const known = new Set(seasonsRaw.map((s) => asRecord(s)?.number));
@@ -127,6 +129,9 @@ export function validateData(raw: unknown): ValidationResult {
     }
 
     const normalized = once.items[index];
+    if (item.watchedEpisodes !== undefined && JSON.stringify(normalized?.watchedEpisodes) !== JSON.stringify(item.watchedEpisodes)) {
+      errors.push(`${at}: watchedEpisodes must contain sorted unique episode numbers for partial seasons.`);
+    }
     if (normalized) {
       for (const key of Object.keys(item)) {
         if (key !== "statusAt" && key !== "season" && !(key in normalized)) errors.push(`${at}: normalize drops key "${key}".`);

@@ -9,6 +9,8 @@ import { computeListView } from "./listView.js";
 import { SettingsDialog } from "./SettingsDialog.js";
 import { Stats } from "./Stats.js";
 import { Toast } from "./Toast.js";
+import { TitleDetails } from "./TitleDetails.js";
+import { currentTitle, syncTitle } from "./titleRoute.js";
 import { useWatchlist } from "./useWatchlist.js";
 
 // Scroll position per tab, so switching tabs returns to where the user was.
@@ -39,6 +41,16 @@ function ScrollToTop() {
 export function App() {
   const state = useWatchlist();
   const isList = isListTab(state.tab);
+  const titleId = currentTitle();
+  const detail = titleId && state.data?.items.find(i => i.id === titleId);
+  useEffect(() => {
+    window.addEventListener("popstate", syncTitle);
+    window.addEventListener("hashchange", syncTitle);
+    return () => {
+      window.removeEventListener("popstate", syncTitle);
+      window.removeEventListener("hashchange", syncTitle);
+    };
+  }, []);
   // Losing the token or leaving the list ends selection mode.
   if (!state.token || !isList) { state.selecting = false; selectedIds.clear(); }
   const view = computeListView();
@@ -67,7 +79,7 @@ export function App() {
       <SettingsDialog />
       <CategoriesDialog />
       <BulkBar />
-      <Toast />
+      {detail ? <TitleDetails key={detail.id} item={detail} /> : <Toast />}
     </>
   );
 }

@@ -56,6 +56,9 @@ function parsePendingTmdb(raw: unknown): TmdbMetadata | null {
     year: typeof tmdb.year === "number" && Number.isInteger(tmdb.year) ? tmdb.year : null,
     overview: String(tmdb.overview || ""),
     posterPath: WatchlistTMDB.safePoster(tmdb.posterPath),
+    ...(WatchlistTMDB.safePoster(tmdb.backdropPath) ? { backdropPath: String(tmdb.backdropPath) } : {}),
+    ...(typeof tmdb.director === "string" ? { director: tmdb.director } : {}),
+    ...(Array.isArray(tmdb.cast) ? { cast: tmdb.cast.filter((v): v is string => typeof v === "string") } : {}),
     runtime: typeof tmdb.runtime === "number" && Number.isInteger(tmdb.runtime) ? tmdb.runtime : null,
     ...(typeof tmdb.imdbId === "string" && /^tt\d+$/.test(tmdb.imdbId) ? { imdbId: tmdb.imdbId } : {}),
     ...(seasons ? { seasons } : {})
