@@ -62,12 +62,12 @@ function Filters({ counts }: { counts: Record<string, number> | null }) {
           {SORTS.map((s) => <option key={s.key} value={s.key}>{state.tab === "dropped" && s.key === "watched-desc" ? "Недавно брошенные" : s.label}</option>)}
         </select>
       </div>
-      <button id="random-btn" type="button" className="btn random-btn" hidden={!isList} onClick={pickRandom}>🎲 Что посмотреть сегодня?</button>
+      <button id="random-btn" type="button" className="btn random-btn" hidden={!isList} onClick={pickRandom}><img src="emoji/dice.webp" alt="" width="22" height="22" /> Что посмотреть сегодня?</button>
       <button id="select-btn" type="button" className="btn select-btn" hidden={!state.token} onClick={() => {
         state.selecting = !state.selecting;
         if (!state.selecting) selectedIds.clear();
         render();
-      }}>{state.selecting ? "Готово" : "☑ Выбрать"}</button>
+      }}>{state.selecting ? "Готово" : "Выбрать"}</button>
       <button type="button" className="btn" onClick={() => { state.statusFilter = "all"; state.typeFilter = "all"; state.search = ""; render(); }}>Сбросить фильтры</button>
     </div>
   );

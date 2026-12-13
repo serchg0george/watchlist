@@ -5,7 +5,6 @@ export type ReactionKind = "like" | "fire" | "heart" | "grin" | "eyes" | "laugh"
 
 export interface ReactionKindInfo {
   key: ReactionKind;
-  emoji: string;
   label: string;
 }
 

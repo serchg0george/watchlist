@@ -351,6 +351,6 @@ export function pickRandom(): void {
   state.search = "";
   highlightItem(pick.id);
   render();
-  showToast(`🎲 ${pick.title}`);
+  showToast(`Сегодня смотрим «${pick.title}»`);
   revealItem(pick.id);
 }
