@@ -11,7 +11,7 @@ import { WatchlistTMDB } from "../../tmdb.js";
 import { Comments } from "./Comments.js";
 import { Episodes } from "./Episodes.js";
 import { Toast } from "./Toast.js";
-import { dismissTitle } from "./titleRoute.js";
+import { canPickAnother, dismissTitle, pickRandom } from "./titleRoute.js";
 
 function seasonWord(count: number): string {
   const form = new Intl.PluralRules("ru").select(count);
@@ -136,15 +136,20 @@ export function TitleDetails({ item }: { item: Item }) {
               onError={() => setFailedPoster(cover)} />
           </>}
         <div className="hero-content">
-          <label className="title-status">
-            <span aria-hidden="true">{item.status === "watched" ? "✓" : "●"}</span>{STATUS_LABELS[item.status]}
-            {editable && <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 6l5 5 5-5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" /></svg>}
-            {editable && <select aria-label="Статус" value={item.status} onChange={e => {
-              if (isStatus(e.target.value) && e.target.value !== item.status) setStatus(item.id, e.target.value);
-            }}>
-              {STATUSES.map(s => <option key={s} value={s}>{STATUS_LABELS[s]}</option>)}
-            </select>}
-          </label>
+          <div className="hero-actions">
+            <label className="title-status">
+              <span aria-hidden="true">{item.status === "watched" ? "✓" : "●"}</span>{STATUS_LABELS[item.status]}
+              {editable && <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 6l5 5 5-5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" /></svg>}
+              {editable && <select aria-label="Статус" value={item.status} onChange={e => {
+                if (isStatus(e.target.value) && e.target.value !== item.status) setStatus(item.id, e.target.value);
+              }}>
+                {STATUSES.map(s => <option key={s} value={s}>{STATUS_LABELS[s]}</option>)}
+              </select>}
+            </label>
+            {canPickAnother(item.id) && <button type="button" className="btn btn-primary random-btn" onClick={pickRandom}>
+              <img src="emoji/dice.webp" alt="" width="22" height="22" /> Выбрать другой
+            </button>}
+          </div>
           <h2 id="detail-heading">{item.title}</h2>
           <div className="title-meta">{metadata}</div>
           {overview && <p>{expanded ? overview : summary}

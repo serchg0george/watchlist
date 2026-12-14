@@ -2,6 +2,8 @@ import { cleanup, fireEvent, screen } from "@testing-library/react";
 import { afterEach, describe, expect, test } from "vitest";
 import { ListTab } from "../../src/ui/react/ListTab.js";
 import { computeListView } from "../../src/ui/react/listView.js";
+import { canPickAnother, currentTitle, pickRandom } from "../../src/ui/react/titleRoute.js";
+import { getToast, hideToast } from "../../src/state/toast.js";
 import { state } from "../../src/state/store.js";
 import { renderLive, seed } from "./harness.js";
 
@@ -58,5 +60,47 @@ describe("ListTab", () => {
     expect(state.finishedSort).toBe("title-asc");
     expect(state.sort).toBe("added-desc");
     expect([...container.querySelectorAll(".item-title")].map((n) => n.textContent)).toEqual(["A", "B"]);
+  });
+});
+
+describe("Random title", () => {
+  afterEach(() => {
+    history.replaceState(null, "", location.pathname);
+    hideToast();
+  });
+
+  test("opens a planned title of the selected type and rerolls in the same history entry", () => {
+    const view = { typeFilter: "movie", statusFilter: "watching", search: "Going", sort: "title-asc" } as const;
+    seed([
+      { id: "one", title: "One", type: "movie", status: "planned" },
+      { id: "two", title: "Two", type: "movie", status: "planned" },
+      { id: "other", title: "Other", type: "series", status: "planned" },
+      { id: "going", title: "Going", type: "movie", status: "watching" }
+    ], view);
+    const length = history.length;
+    expect(canPickAnother("one")).toBe(false);
+    pickRandom();
+    const first = currentTitle();
+    expect(["one", "two"]).toContain(first);
+    expect(canPickAnother(first)).toBe(true);
+    pickRandom();
+    expect(currentTitle()).toBe(first === "one" ? "two" : "one");
+    expect(history.length).toBe(length + 1);
+    expect(history.state.fromList).toBe(true);
+    expect(state).toMatchObject({ ...view, highlightId: null });
+  });
+
+  test("does not offer another pick when only one title matches", () => {
+    seed([{ id: "a/b", title: "Only", status: "planned" }]);
+    pickRandom();
+    expect(currentTitle()).toBe("a/b");
+    expect(canPickAnother("a/b")).toBe(false);
+  });
+
+  test("keeps the list open and shows a message if there is nothing to pick", () => {
+    seed(items, { typeFilter: "series" });
+    pickRandom();
+    expect(currentTitle()).toBe("");
+    expect(getToast().message).toBe("В списке «Все» пусто");
   });
 });
