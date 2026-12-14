@@ -1,8 +1,7 @@
 import { PEOPLE } from "../../config.js";
-import { avgRating } from "../../domain/items.js";
+import { defaultSort, sortItems, type SortKey } from "../../domain/order.js";
 import type { Item, Status } from "../../domain/types.js";
 import { state } from "../../state/store.js";
-import type { SortKey } from "../../state/store.js";
 
 export type ListContent =
   | { kind: "loading" }
@@ -16,25 +15,13 @@ export interface ListView {
   counts: Record<string, number> | null;
 }
 
-function sortItems(items: Item[], key: SortKey, finishField: "watchedAt" | "droppedAt"): Item[] {
-  const arr = items.slice();
-  switch (key) {
-    case "watched-desc":
-      // Finish date, then the exact status-change time (date-only items tie on the former), then addedAt.
-      arr.sort((a, b) => (b[finishField] || "").localeCompare(a[finishField] || "") || (b.statusAt || "").localeCompare(a.statusAt || "") || b.addedAt.localeCompare(a.addedAt));
-      break;
-    case "rating-desc":
-      arr.sort((a, b) => (avgRating(b) ?? -1) - (avgRating(a) ?? -1) || a.title.localeCompare(b.title, "ru"));
-      break;
-    case "title-asc":
-      arr.sort((a, b) => a.title.localeCompare(b.title, "ru"));
-      break;
-    case "added-desc":
-    default:
-      // Stable sort: same-day items keep file order (new items are prepended).
-      arr.sort((a, b) => b.addedAt.localeCompare(a.addedAt));
-  }
-  return arr;
+export function listStatus(): Status {
+  if (state.tab === "watched" || state.tab === "dropped") return state.tab;
+  return state.statusFilter === "watching" ? "watching" : "planned";
+}
+
+export function currentSort(status: Status): SortKey {
+  return state.sorts[status] ?? (state.data?.manualOrder?.[status] ? "manual" : defaultSort(status));
 }
 
 function countByStatus(base: Item[]): Record<string, number> {
@@ -55,8 +42,7 @@ export function computeListView(): ListView {
     if (q && !(it.title.toLowerCase().includes(q) || String(it.tmdb?.originalTitle || "").toLowerCase().includes(q) || it.note.toLowerCase().includes(q) || PEOPLE.some((p) => it.comments[p].toLowerCase().includes(q)) || it.replies.some((r) => r.text.toLowerCase().includes(q)))) return false;
     return true;
   });
-  const status: Status = state.tab === "watched" || state.tab === "dropped" ? state.tab : state.statusFilter === "watching" ? "watching" : "planned";
-  const finished = state.tab === "watched" || state.tab === "dropped";
-  const sortKey = finished ? state.finishedSort : state.sort;
-  return { content: { kind: "items", items: sortItems(base, sortKey, state.tab === "dropped" ? "droppedAt" : "watchedAt").filter((it) => it.status === status) }, counts: countByStatus(base) };
+  const status = listStatus();
+  const items = sortItems(base.filter(it => it.status === status), currentSort(status), status, state.data.manualOrder?.[status]);
+  return { content: { kind: "items", items }, counts: countByStatus(base) };
 }

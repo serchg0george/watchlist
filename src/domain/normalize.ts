@@ -1,4 +1,4 @@
-import { DEFAULT_TYPES, PALETTE_PRESETS, REACTION_KINDS } from "../config.js";
+import { DEFAULT_TYPES, PALETTE_PRESETS, REACTION_KINDS, STATUSES } from "../config.js";
 import { todayStr } from "./dates.js";
 import { reconcileProgress, seasonsOf } from "./episodes.js";
 import { asRecord, isPerson, isRating, isStatus } from "./guards.js";
@@ -119,5 +119,16 @@ export function normalize(raw: unknown): WatchlistData {
     if (it.watchedEpisodes !== undefined) reconcileProgress(item, seasonsOf(item));
     return item;
   });
+  if (data.manualOrder !== undefined) {
+    const order = asRecord(data.manualOrder);
+    const valid: WatchlistData["manualOrder"] = {};
+    for (const status of STATUSES) {
+      const ids = order?.[status];
+      if (!Array.isArray(ids)) continue;
+      const active = new Set(items.filter(item => item.status === status).map(item => item.id));
+      valid[status] = [...new Set(ids.filter((id): id is string => typeof id === "string" && active.has(id)))];
+    }
+    data.manualOrder = valid;
+  }
   return Object.assign(data, { version: Number.isInteger(data.version) ? Number(data.version) : 1, types, items });
 }

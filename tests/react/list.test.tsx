@@ -1,13 +1,17 @@
 import { cleanup, fireEvent, screen } from "@testing-library/react";
-import { afterEach, describe, expect, test } from "vitest";
+import { afterEach, describe, expect, test, vi } from "vitest";
 import { ListTab } from "../../src/ui/react/ListTab.js";
-import { computeListView } from "../../src/ui/react/listView.js";
+import { computeListView, currentSort } from "../../src/ui/react/listView.js";
 import { canPickAnother, currentTitle, pickRandom } from "../../src/ui/react/titleRoute.js";
 import { getToast, hideToast } from "../../src/state/toast.js";
+import { saves } from "../../src/state/saving.js";
 import { state } from "../../src/state/store.js";
 import { renderLive, seed } from "./harness.js";
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+});
 
 const items = [
   { id: "p", title: "Planned one", status: "planned" },
@@ -57,8 +61,8 @@ describe("ListTab", () => {
     const { container } = renderLive(() => <ListTab view={computeListView()} hidden={false} />);
     expect([...container.querySelectorAll(".item-title")].map((n) => n.textContent)).toEqual(["B", "A"]);
     fireEvent.change(screen.getByLabelText("Сортировка"), { target: { value: "title-asc" } });
-    expect(state.finishedSort).toBe("title-asc");
-    expect(state.sort).toBe("added-desc");
+    expect(currentSort("dropped")).toBe("title-asc");
+    expect(currentSort("planned")).toBe("added-desc");
     expect([...container.querySelectorAll(".item-title")].map((n) => n.textContent)).toEqual(["A", "B"]);
   });
 });
@@ -70,7 +74,7 @@ describe("Random title", () => {
   });
 
   test("opens a planned title of the selected type and rerolls in the same history entry", () => {
-    const view = { typeFilter: "movie", statusFilter: "watching", search: "Going", sort: "title-asc" } as const;
+    const view = { typeFilter: "movie", statusFilter: "watching", search: "Going", sorts: { watching: "title-asc" } } as const;
     seed([
       { id: "one", title: "One", type: "movie", status: "planned" },
       { id: "two", title: "Two", type: "movie", status: "planned" },
@@ -102,5 +106,39 @@ describe("Random title", () => {
     pickRandom();
     expect(currentTitle()).toBe("");
     expect(getToast().message).toBe("В списке «Все» пусто");
+  });
+});
+
+describe("Card order", () => {
+  const cards = [
+    { id: "1", title: "Series A", type: "series", status: "watching" },
+    { id: "2", title: "Movie", type: "movie", status: "watching" },
+    { id: "3", title: "Series B", type: "series", status: "watching" }
+  ];
+
+  test("reorders a filtered list without omitting hidden items or overwriting other sorts", () => {
+    seed(cards, { token: "test", statusFilter: "watching", search: "Series", sorts: { planned: "rating-desc" } });
+    const save = vi.spyOn(saves, "enqueue").mockImplementation(() => {});
+    const { container } = renderLive(() => <ListTab view={computeListView()} hidden={false} />);
+    const ids = () => [...container.querySelectorAll(".item-row")].map(row => row.getAttribute("data-id"));
+    fireEvent.keyDown(screen.getByRole("button", { name: "Переместить: Series B" }), { key: "Home" });
+    expect(ids()).toEqual(["3", "1"]);
+    expect(currentSort("watching")).toBe("manual");
+    expect(currentSort("planned")).toBe("rating-desc");
+    expect(state.data?.manualOrder?.watching).toEqual(["3", "1", "2"]);
+    expect(save).toHaveBeenCalledTimes(1);
+    fireEvent.change(screen.getByLabelText("Сортировка"), { target: { value: "title-asc" } });
+    expect(ids()).toEqual(["1", "3"]);
+    fireEvent.change(screen.getByLabelText("Сортировка"), { target: { value: "manual" } });
+    expect(ids()).toEqual(["3", "1"]);
+    expect(save).toHaveBeenCalledTimes(1);
+  });
+
+  test("guests see the shared order but cannot move cards", () => {
+    seed(cards, { statusFilter: "watching" });
+    state.data!.manualOrder = { watching: ["3", "2", "1"] };
+    const { container } = renderLive(() => <ListTab view={computeListView()} hidden={false} />);
+    expect(container.querySelector(".item-title")?.textContent).toBe("Series B");
+    expect(container.querySelector(".move-handle")).toBeNull();
   });
 });

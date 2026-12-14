@@ -5,7 +5,9 @@
  * applyOp must therefore look items up by id and tolerate targets that are already gone. */
 
 import { DEFAULT_TYPES, REACTION_KINDS } from "../config.js";
-import { isPerson } from "./guards.js";
+import { moveItem } from "./order.js";
+import type { MoveItem } from "./order.js";
+import { isPerson, isStatus } from "./guards.js";
 import { isSeries, reconcileProgress, seasonsOf, setProgress } from "./episodes.js";
 import { commentAuthor, replyTargetExists } from "./items.js";
 import { normalizeGenres } from "./normalize.js";
@@ -22,6 +24,7 @@ export interface ItemFields {
 }
 
 export type Op =
+  | MoveItem
   | { kind: "addItem"; item: Item }
   | { kind: "restoreItem"; item: Item; index: number }
   | { kind: "markWatched"; itemId: string; date: string; at?: string }
@@ -68,6 +71,7 @@ function ensureTypes(data: WatchlistData): CategoryType[] {
 /** Applies op to data in place. `login` is recorded as updatedBy on touched items. */
 export function applyOp(data: WatchlistData, op: Op, login: string): void {
   switch (op.kind) {
+    case "moveItem": return moveItem(data, op);
     case "addItem": {
       const { item } = op;
       if (data.items.some((e) => e.id === item.id || (item.tmdb && e.tmdb?.id === item.tmdb.id && e.tmdb?.mediaType === item.tmdb.mediaType))) return;
@@ -276,6 +280,7 @@ export function describeOp(op: Op, data: WatchlistData): string {
   const target = (t: string): string => (isPerson(t) ? `${t} comment` : "reply");
   const category = (key: string): string => data.types.find((t) => t.key === key)?.label ?? key;
   switch (op.kind) {
+    case "moveItem": return `Reorder "${title(op.itemId)}" in ${op.status}`;
     case "addItem": return `Add "${op.item.title}"`;
     case "restoreItem": return `Undo change of "${op.item.title}"`;
     case "markWatched": return `Mark "${title(op.itemId)}" watched`;
@@ -316,7 +321,7 @@ export function describeOp(op: Op, data: WatchlistData): string {
 }
 
 const OP_KINDS: readonly OpKind[] = [
-  "addItem", "restoreItem", "markWatched", "unmarkWatched", "rate", "setComment", "addReply", "editReply",
+  "moveItem", "addItem", "restoreItem", "markWatched", "unmarkWatched", "rate", "setComment", "addReply", "editReply",
   "deleteReply", "react", "editItem", "setStatus", "setSeasonWatched", "setEpisodeWatched", "setManualSeason", "setTmdbSeasons", "batch", "deleteItem", "addCategory", "setCategoryColor", "renameCategory", "deleteCategory"
 ];
 
@@ -325,6 +330,12 @@ export function isOp(value: unknown): value is Op {
   if (!value || typeof value !== "object") return false;
   const rec = value as Record<string, unknown>;
   if (!OP_KINDS.includes(rec.kind as OpKind)) return false;
+  if (rec.kind === "moveItem") {
+    return isStatus(rec.status) && typeof rec.itemId === "string" && typeof rec.anchorId === "string"
+      && (rec.side === "before" || rec.side === "after")
+      && (rec.reset === undefined || typeof rec.reset === "boolean")
+      && typeof rec.sort === "string" && ["manual", "added-desc", "watched-desc", "rating-desc", "title-asc"].includes(rec.sort);
+  }
   // A batch must hold a flat list of valid ops (no nested batches).
   if (rec.kind === "batch") {
     if (!Array.isArray(rec.ops)) return false;

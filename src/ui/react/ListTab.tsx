@@ -2,7 +2,7 @@ import { useState } from "react";
 import { CHIPS, SORTS, getTypes, render, selectedIds, state } from "../../state/store.js";
 import { openCategories } from "./dialogs.js";
 import { ItemRow } from "./ItemRow.js";
-import type { ListView } from "./listView.js";
+import { currentSort, listStatus, type ListView } from "./listView.js";
 import { pickRandom } from "./titleRoute.js";
 
 // The add form's inner nodes are driven by tmdb.ts (it binds to these ids once and fills results/preview itself),
@@ -36,7 +36,8 @@ function Filters({ counts }: { counts: Record<string, number> | null }) {
   const [expanded, setExpanded] = useState(false);
   const isList = state.tab === "list";
   const finished = state.tab === "watched" || state.tab === "dropped";
-  const sortKey = finished ? state.finishedSort : state.sort;
+  const status = listStatus();
+  const sortKey = currentSort(status);
   const filtered = state.typeFilter !== "all" || sortKey !== (finished ? "watched-desc" : "added-desc");
   const types = getTypes();
   const typeValue = state.typeFilter === "all" || types.some((t) => t.key === state.typeFilter) ? state.typeFilter : "all";
@@ -64,7 +65,7 @@ function Filters({ counts }: { counts: Record<string, number> | null }) {
           aria-controls="type-filter sort reset-filters" onClick={() => setExpanded(!expanded)}>Фильтры</button>
         <select id="sort" aria-label="Сортировка" value={sortKey} onChange={(e) => {
           const next = SORTS.find((s) => s.key === e.target.value)?.key ?? sortKey;
-          if (finished) state.finishedSort = next; else state.sort = next;
+          state.sorts[status] = next;
           render();
         }}>
           {SORTS.map((s) => <option key={s.key} value={s.key}>{state.tab === "dropped" && s.key === "watched-desc" ? "Недавно брошенные" : s.label}</option>)}
@@ -90,7 +91,7 @@ export function ListTab({ view, hidden }: { view: ListView; hidden: boolean }) {
   else {
     items = (
       <div className="item-list">
-        {content.items.length === 0 ? <div className="state-msg">Ничего не найдено</div> : content.items.map((it) => <ItemRow key={it.id} item={it} />)}
+        {content.items.length === 0 ? <div className="state-msg">Ничего не найдено</div> : content.items.map((it) => <ItemRow key={it.id} item={it} moveItems={content.items} />)}
       </div>
     );
   }

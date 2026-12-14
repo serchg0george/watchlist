@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 import { applyOp, describeOp, isOp } from "../src/domain/ops.js";
 import type { ItemFields, Op } from "../src/domain/ops.js";
+import { sortItems } from "../src/domain/order.js";
 import { normalize } from "../src/domain/normalize.js";
 import type { Item, TmdbMetadata, TmdbSeason, WatchlistData } from "../src/domain/types.js";
 
@@ -632,5 +633,52 @@ describe("statusAt", () => {
     assert.equal(item(data, "dune").statusAt, undefined);
     applyOp(data, { kind: "editItem", itemId: "dune", fields: { ...fields, status: "watched" }, date: null, at }, "a");
     assert.equal(item(data, "dune").statusAt, at);
+  });
+});
+
+describe("manual card order", () => {
+  const move = { kind: "moveItem", itemId: "other", anchorId: "dune", status: "planned", side: "before", sort: "added-desc" } as const;
+
+  test("moves by id, keeps the file order and is safe to replay", () => {
+    const { once, twice } = applyTwice(move);
+    assert.deepEqual(once.manualOrder, { planned: ["other", "dune"] });
+    assert.deepEqual(once.items, makeData().items);
+    assert.deepEqual(once, twice);
+    assert.deepEqual(normalize(clone(once)).manualOrder, once.manualOrder);
+    assert.equal(isOp(move), true);
+    for (const bad of [{ status: "all" }, { anchorId: 7 }, { sort: "unknown" }, { side: "up" }, { reset: 1 }]) {
+      assert.equal(isOp({ ...move, ...bad }), false);
+    }
+  });
+
+  test("replays against the latest order without losing other cards or another status", () => {
+    const data = normalize({
+      items: ["dune", "other", "a", "b", "new"].map(id => ({ id, title: id })),
+      manualOrder: { planned: ["b", "dune", "a", "other"] }
+    });
+    data.manualOrder!.watching = ["tv"];
+    applyOp(data, move, "alice");
+    assert.deepEqual(data.manualOrder, { planned: ["b", "other", "dune", "a", "new"], watching: ["tv"] });
+    applyOp(data, { ...move, anchorId: "a", side: "after", sort: "manual" }, "alice");
+    assert.deepEqual(data.manualOrder!.planned, ["b", "dune", "a", "other", "new"]);
+    const order = clone(data.manualOrder);
+    applyOp(data, { ...move, anchorId: "missing" }, "alice");
+    applyOp(data, { ...move, status: "watching" }, "alice");
+    assert.deepEqual(data.manualOrder, order);
+  });
+
+  test("uses the current automatic sort as a starting point and appends new cards", () => {
+    const data = normalize({ items: ["z", "b", "other", "dune"].map(id => ({ id, title: id })) });
+    applyOp(data, { ...move, sort: "title-asc" }, "alice");
+    assert.deepEqual(data.manualOrder?.planned, ["b", "other", "dune", "z"]);
+    data.items.unshift({ ...data.items[0]!, id: "new", title: "A" });
+    const ordered = sortItems(data.items, "manual", "planned", data.manualOrder?.planned);
+    assert.deepEqual(ordered.map(it => it.id), ["b", "other", "dune", "z", "new"]);
+  });
+
+  test("ignores invalid ids, duplicates and stale entries", () => {
+    const data = normalize({ items: [{ id: "a" }, { id: "b", status: "watching" }],
+      manualOrder: { planned: ["gone", "a", "a", "b", null], watching: "a" } });
+    assert.deepEqual(data.manualOrder, { planned: ["a"] });
   });
 });
