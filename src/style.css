@@ -1,4 +1,4 @@
-/* Shared surfaces and controls. Champagne is a fill, bronze is readable on light surfaces. */
+/* Keep graphite controls separate from the warm accents used for links and progress. */
 :root {
   color-scheme: light dark;
   --bg: #f5f2ec;
@@ -6,10 +6,12 @@
   --card-hover: #f3ece0;
   --text: #282520;
   --muted: #696158;
-  --champagne: #eac389;
   --accent: #795019;
-  --on-champagne: #241b0e;
-  --button-border: #b98c4e;
+  --button-bg: #323230;
+  --button-text: #fff;
+  --button-mark: #343431;
+  --button-tint: #e5e4e0;
+  --button-hover: color-mix(in srgb, var(--button-bg) 92%, var(--button-text));
   --border: #49341029;
   --chip-bg: #eee9e0;
   --chip-active-bg: #f7e6cb;
@@ -36,8 +38,11 @@
     --card-hover: #35322c;
     --text: #f5f2ed;
     --muted: #bdb9b0;
-    --accent: var(--champagne);
-    --button-border: var(--champagne);
+    --accent: #eac389;
+    --button-bg: #e7e6e2;
+    --button-text: #1d1d1b;
+    --button-mark: var(--button-bg);
+    --button-tint: #393936;
     --border: #ffffff1a;
     --chip-bg: #292825;
     --chip-active-bg: #413626;
@@ -148,13 +153,14 @@ h1 { margin: 0; font-size: 19px; line-height: 1.2; }
 .btn:hover { background: var(--card-hover); }
 
 .btn-primary {
-  background: var(--champagne);
-  border-color: var(--button-border);
-  color: var(--on-champagne);
+  background: var(--button-bg);
+  border-color: var(--button-bg);
+  color: var(--button-text);
   font-weight: 600;
 }
 
-.btn-primary:hover { filter: brightness(1.05); background: var(--champagne); }
+.btn-primary:hover { background: var(--button-hover); }
+.btn-primary:active { transform: translateY(1px); }
 
 .btn-danger { color: var(--danger); border-color: var(--danger); background: transparent; }
 .btn-danger:hover { background: rgba(192, 57, 43, 0.1); }
@@ -260,7 +266,7 @@ input:focus, select:focus { outline: 2px solid var(--accent); outline-offset: -1
   font-size: 12px;
 }
 
-.chip.active { background: var(--chip-active-bg); border-color: var(--accent); font-weight: 600; }
+.chip.active { background: var(--button-tint); border-color: var(--button-mark); font-weight: 600; }
 
 .filter-row { display: flex; gap: 8px; flex-wrap: wrap; }
 
@@ -289,12 +295,12 @@ input:focus, select:focus { outline: 2px solid var(--accent); outline-offset: -1
   appearance: none; display: grid; place-content: center; width: 22px; height: 22px; min-height: 22px;
   margin: 0; padding: 0; border-radius: 50%; border: 2px solid var(--muted); cursor: pointer;
 }
-.item-check:checked { background: var(--champagne); border-color: var(--button-border); }
-.item-check:checked::before { content: ""; width: 10px; height: 5px; border: solid var(--on-champagne); border-width: 0 0 2px 2px; transform: translateY(-1px) rotate(-45deg); }
+.item-check:checked { background: var(--button-bg); border-color: var(--button-bg); }
+.item-check:checked::before { content: ""; width: 10px; height: 5px; border: solid var(--button-text); border-width: 0 0 2px 2px; transform: translateY(-1px) rotate(-45deg); }
 .item-check:disabled { cursor: default; }
 
 
-.item-select { width: 22px; height: 22px; min-height: 22px; margin: 0; padding: 0; accent-color: var(--accent); cursor: pointer; }
+.item-select { width: 22px; height: 22px; min-height: 22px; margin: 0; padding: 0; accent-color: var(--button-mark); cursor: pointer; }
 
 .item-title { flex: 1; font-size: 20px; font-weight: 700; line-height: 1.18; letter-spacing: -.025em; min-width: 0; overflow-wrap: anywhere; }
 
@@ -1080,8 +1086,8 @@ dialog h2 { margin: 0 0 10px; font-size: 20px; }
   padding: 4px 12px;
   border: none;
   border-radius: 999px;
-  background: var(--champagne);
-  color: var(--on-champagne);
+  background: var(--button-text);
+  color: var(--button-bg);
   font: inherit;
   font-weight: 600;
   cursor: pointer;
@@ -1099,8 +1105,9 @@ dialog h2 { margin: 0 0 10px; font-size: 20px; }
 .status-actions { flex: 1; display: flex; gap: 6px; }
 .status-btn { display: inline-flex; gap: 6px; align-items: center; justify-content: center; flex: 1 1 auto; padding: 5px 9px; min-height: 34px; border: 1px solid var(--border); border-radius: 10px; background: transparent; color: var(--text); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
 .status-btn:hover { background: var(--card-hover); }
-.status-btn[aria-pressed="true"] { border-color: var(--button-border); color: var(--on-champagne); background: var(--champagne); }
-.status-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.status-btn[aria-pressed="true"] { border-color: var(--button-bg); color: var(--button-text); background: var(--button-bg); }
+.status-btn[aria-pressed="true"]:hover { background: var(--button-hover); }
+.status-btn:focus-visible { outline: 2px solid var(--button-mark); outline-offset: 2px; }
 
 .item-row.selected { outline: 2px solid var(--accent); background: var(--highlight); }
 
@@ -1210,8 +1217,8 @@ body.selecting .toast { bottom: calc(84px + env(safe-area-inset-bottom, 0px)); }
 .item-main:has(.ratings, .item-progress:not(:empty)) .catalog-overview.clamp { -webkit-line-clamp: 1; line-clamp: 1; }
 .catalog-description .overview-toggle { flex: none; padding: 0; line-height: inherit; font-size: inherit; }
 .catalog-description:has(.expanded) { display: block; }
-.link-btn { background: none; border: 0; padding: 4px 0; color: var(--accent); font: inherit; font-size: 13px; cursor: pointer; }
-.link-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.link-btn { background: none; border: 0; padding: 4px 0; color: var(--button-mark); font: inherit; font-size: 13px; cursor: pointer; }
+.link-btn:focus-visible { outline: 2px solid var(--button-mark); outline-offset: 2px; }
 .card-toggle { min-height: 32px; padding: 0 4px; flex-shrink: 0; }
 .comments-toggle { display: flex; align-items: center; gap: 6px; min-height: 34px; font-weight: 600; color: var(--muted); }
 .comments-toggle:is(:hover, [aria-expanded="true"]) { color: var(--accent); }
@@ -1239,14 +1246,14 @@ body.selecting .toast { bottom: calc(84px + env(safe-area-inset-bottom, 0px)); }
 }
 /* Invisible tap area around the small pill. */
 .season-btn::before { content: ""; position: absolute; inset: -4px -3px; }
-.season-btn:hover:not(:disabled) { border-color: var(--accent); }
-.season-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.season-btn:hover:not(:disabled) { border-color: var(--button-mark); }
+.season-btn:focus-visible { outline: 2px solid var(--button-mark); outline-offset: 2px; }
 .season-btn:disabled { cursor: default; }
 /* Watched: pressed in (inset shadow), accent tint and a check mark. */
 .season-btn.watched {
-  background: var(--chip-active-bg);
-  border-color: color-mix(in srgb, var(--accent) 55%, transparent);
-  color: var(--accent);
+  background: var(--button-tint);
+  border-color: color-mix(in srgb, var(--button-mark) 55%, transparent);
+  color: var(--button-mark);
   font-weight: 600;
   box-shadow: inset 0 1px 3px #0002;
 }
@@ -1271,7 +1278,7 @@ dialog { max-height: 90vh; max-height: 90dvh; overflow-y: auto; overscroll-behav
   .add-query-row { gap: 5px; }
   .add-query-row .btn { padding-inline: 10px; }
   .mobile-options { display: inline-block; }
-  .mobile-options.active, .mobile-options[aria-expanded="true"] { border-color: var(--accent); color: var(--accent); }
+  .mobile-options.active, .mobile-options[aria-expanded="true"] { border-color: var(--button-mark); color: var(--button-mark); }
   .add-query-row:has([aria-expanded="false"]) + .add-manual-row { display: none; }
   .edit-tmdb-row { flex-wrap: wrap; }
   .edit-tmdb-row input { flex-basis: 100%; }
@@ -1457,13 +1464,13 @@ dialog.title-details:focus { outline: none; }
 .hero-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 16px; }
 .hero-actions .random-btn { border-radius: 999px; padding: 8px 14px; gap: 8px; }
 .title-status, .title-ratings label { position: relative; display: inline-flex; gap: 9px; align-items: center; min-height: 42px; font-weight: 600; }
-.title-status { color: var(--accent); font-size: var(--control); }
+.title-status { color: var(--button-mark); font-size: var(--control); }
 .title-hero select { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
 .title-hero label:focus-within { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 5px; }
 .title-hero h2 { font-size: clamp(30px, min(4.15vw, 6.5dvh), 68px); letter-spacing: -.035em; line-height: 1.06; margin: 4px 0 8px; text-wrap: balance; }
 .title-meta { font-size: clamp(14px, 1.32vw, 20px); color: var(--text); }
 .title-hero p { font-size: clamp(16px, 1.44vw, 21px); max-width: 58ch; line-height: 1.35; margin: 10px 0; }
-.title-hero .link-btn { color: var(--accent); padding-left: 8px; font-size: .9em; }
+.title-hero .link-btn { color: var(--button-mark); padding-left: 8px; font-size: .9em; }
 .title-ratings { display: flex; align-items: center; gap: 22px; margin-top: 8px; font-size: var(--control); flex-wrap: wrap; }
 .title-ratings label + label { padding-left: 22px; border-left: 1px solid var(--border); }
 .title-details .person-tag { width: 1.75em; height: 1.75em; flex: 0 0 1.75em; border-radius: 50%; font-size: var(--control); }
@@ -1489,8 +1496,8 @@ dialog.title-details:focus { outline: none; }
   border-radius: 12px; border: 1px solid var(--border);
   background: var(--bg); color: var(--muted); font-size: inherit; text-align: left;
 }
-.comments .comment-add:hover { border-color: var(--accent); }
-.comment-add svg { color: var(--accent); flex: none; }
+.comments .comment-add:hover { border-color: var(--button-mark); }
+.comment-add svg { color: var(--button-mark); flex: none; }
 .episode-options { align-items: center; }
 .episode-options select, .manual-seasons input { font: inherit; color: var(--text); background: var(--card); padding: 7px; border: 1px solid var(--border); border-radius: 7px; max-width: 100%; }
 .episode-label, .comment-text summary, .manual-seasons summary { color: var(--accent); font-size: 14px; }
@@ -1507,7 +1514,7 @@ dialog.title-details:focus { outline: none; }
   gap: .38em; font: inherit; font-size: var(--control); font-weight: 600; cursor: pointer;
 }
 .season-tabs button { padding: 9px 0 12px; background: none; color: var(--muted); border: none; border-bottom: 3px solid transparent; }
-.season-tabs button[aria-pressed="true"] { color: var(--accent); border-color: currentColor; }
+.season-tabs button[aria-pressed="true"] { color: var(--button-mark); border-color: currentColor; }
 .season-tabs .season-all { margin-left: auto; font-size: .94em; font-weight: 400; }
 .episode-grid {
   display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: clamp(9px, .85vw, 14px);
@@ -1519,21 +1526,19 @@ dialog.title-details:focus { outline: none; }
   border-radius: 11px; background: var(--track); border: 2px solid transparent;
   color: var(--text); font-variant-numeric: tabular-nums;
 }
-.episode-grid button[aria-pressed="true"] { background: var(--chip-active-bg); }
-.episode-grid .episode-check, .season-tabs button:hover { color: var(--accent); }
-.episode-grid button[aria-current] { border-color: var(--accent); background: var(--card-hover); }
-.episode-grid button:enabled:hover { background: var(--chip-active-bg); border-color: var(--accent); }
+.episode-grid button[aria-pressed="true"] { background: var(--button-tint); }
+.episode-grid .episode-check, .season-tabs button:hover { color: var(--button-mark); }
+.episode-grid button[aria-current] { border-color: var(--button-mark); background: var(--card); }
+.episode-grid button:enabled:hover { background: var(--button-tint); border-color: var(--button-mark); }
 .episode-grid button:disabled { cursor: default; opacity: 1; }
 .episode-grid button:focus-visible { outline: 2px solid var(--text); outline-offset: -5px; }
 .next-episode small { display: block; font-size: .92em; }
 .next-episode strong { font-size: var(--control); }
 .next-episode .btn {
   min-height: clamp(50px, 6.7dvh, 68px); padding: 10px clamp(18px, 2.2vw, 36px);
-  background: var(--champagne);
-  color: var(--on-champagne); font-weight: 700; border: 1px solid var(--button-border); border-radius: 12px;
+  font-weight: 700; border-radius: 12px;
 }
-.next-episode .btn:hover { filter: brightness(1.1); }
-.next-episode .btn:active, .episode-grid button:enabled:active { transform: translateY(1px); }
+.episode-grid button:enabled:active { transform: translateY(1px); }
 .detail-links a { background: transparent; padding: 10px 22px; border: 1px solid var(--border); border-radius: 12px; }
 .detail-links a:hover { border-color: var(--accent); color: var(--accent); }
 .manual-seasons { margin-top: 20px; }
