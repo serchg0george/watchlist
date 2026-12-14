@@ -80,6 +80,7 @@ export interface WatchlistData {
   version: number;
   types: CategoryType[];
   items: Item[];
+  manualOrder?: Partial<Record<Status, string[]>>;
 }
 
 export interface TmdbSelection {

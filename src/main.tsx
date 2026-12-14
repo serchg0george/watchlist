@@ -6,7 +6,8 @@
 import { createRoot } from "react-dom/client";
 import { flushSync } from "react-dom";
 import { addItem } from "./actions.js";
-import { REFRESH_AFTER_MS } from "./config.js";
+import { REFRESH_AFTER_MS, STATUSES } from "./config.js";
+import { defaultSort } from "./domain/order.js";
 import { asRecord } from "./domain/guards.js";
 import { loadAll, markCatalogSave, msSinceLoad, restorePendingSaves, saves } from "./state/saving.js";
 import { CHIPS, SORTS, afterRender, getTypes, isListTab, readLocal, render, state, writeLocal } from "./state/store.js";
@@ -20,8 +21,13 @@ function restoreView(): void {
   state.statusFilter = CHIPS.find((c) => c.key === view.statusFilter)?.key ?? "all";
   state.typeFilter = typeof view.typeFilter === "string" ? view.typeFilter : "all";
   state.search = typeof view.search === "string" ? view.search : "";
-  state.sort = SORTS.find((s) => s.key === view.sort)?.key ?? "added-desc";
-  state.finishedSort = SORTS.find((s) => s.key === view.finishedSort)?.key ?? "watched-desc";
+  // Older clients shared one sort between planned/watching and another between watched/dropped.
+  const sorts = asRecord(view.sorts);
+  for (const status of STATUSES) {
+    const legacy = status === "watched" || status === "dropped" ? view.finishedSort : view.sort;
+    const key = SORTS.find(s => s.key === (sorts ? sorts[status] : legacy))?.key;
+    if (key && (sorts || key !== defaultSort(status))) state.sorts[status] = key;
+  }
 }
 
 function initCatalog(): void {

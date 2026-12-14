@@ -10,6 +10,7 @@ import { episodeCode, progress } from "../../domain/episodes.js";
 import { currentTitle, openTitle, titleHref } from "./titleRoute.js";
 import { Comments } from "./Comments.js";
 import { Editor } from "./Editor.js";
+import { MoveHandle } from "./MoveHandle.js";
 import { Stars } from "./Stars.js";
 
 const STATUS_ICONS: Record<Status, string> = {
@@ -159,7 +160,7 @@ function SeasonTracker({ item, meta, canEdit, selecting }: { item: Item; meta: T
   );
 }
 
-export function ItemRow({ item }: { item: Item }) {
+export function ItemRow({ item, moveItems }: { item: Item; moveItems?: Item[] }) {
   const timer = useRef<number | undefined>(undefined);
   const cancelWarmup = (): void => window.clearTimeout(timer.current);
   useEffect(() => cancelWarmup, [item.tmdb?.id, item.tmdb?.mediaType]);
@@ -222,6 +223,8 @@ export function ItemRow({ item }: { item: Item }) {
                 </svg>
               </button>
             )}
+            {moveItems && moveItems.length > 1 && canEdit && !selecting && !state.editingId &&
+              <MoveHandle item={item} items={moveItems} />}
           </div>
           <div className="item-meta">
             <span className="badge badge-type" style={{ "--cat-color": getTypeColor(item.type) } as CSSProperties}>{getTypeLabel(item.type)}</span>

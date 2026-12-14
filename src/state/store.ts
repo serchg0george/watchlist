@@ -1,5 +1,6 @@
 import { DEFAULT_TYPES, LS_LOGIN, LS_TOKEN, personFor } from "../config.js";
-import type { CategoryType, Person, WatchlistData } from "../domain/types.js";
+import type { SortKey } from "../domain/order.js";
+import type { CategoryType, Person, Status, WatchlistData } from "../domain/types.js";
 
 // Tabs that show the item list; "list" is filtered by CHIPS, the others by their own status.
 const LIST_TABS: readonly ListTab[] = ["list", "watched", "dropped"];
@@ -26,7 +27,6 @@ export function getTypeColor(key: string): string {
 type ChipKey = "all" | "watching";
 type ListTab = "list" | "watched" | "dropped";
 export type Tab = ListTab | "stats";
-export type SortKey = "added-desc" | "watched-desc" | "rating-desc" | "title-asc";
 
 export const CHIPS: readonly { key: ChipKey; label: string }[] = [
   { key: "all", label: "Все" },
@@ -34,6 +34,7 @@ export const CHIPS: readonly { key: ChipKey; label: string }[] = [
 ];
 
 export const SORTS: readonly { key: SortKey; label: string }[] = [
+  { key: "manual", label: "Вручную" },
   { key: "added-desc", label: "Недавно добавленные" },
   { key: "watched-desc", label: "Недавно просмотренные" },
   { key: "rating-desc", label: "По оценке" },
@@ -58,9 +59,7 @@ interface AppState {
   statusFilter: ChipKey;
   typeFilter: string;
   search: string;
-  sort: SortKey;
-  // Sort for the watched/dropped tabs; defaults to finish date, independent of the list tab sort.
-  finishedSort: SortKey;
+  sorts: Partial<Record<Status, SortKey>>;
   editingId: string | null;
   commentingId: string | null;
   replyDraft: ReplyDraft | null;
@@ -83,8 +82,7 @@ export const state: AppState = {
   statusFilter: "all",
   typeFilter: "all",
   search: "",
-  sort: "added-desc",
-  finishedSort: "watched-desc",
+  sorts: {},
   editingId: null,
   commentingId: null,
   replyDraft: null,
@@ -114,7 +112,7 @@ let lastViewJson = "";
 
 function persistView(): void {
   if (state.loading) return;
-  const view = { tab: state.tab, statusFilter: state.statusFilter, typeFilter: state.typeFilter, search: state.search, sort: state.sort, finishedSort: state.finishedSort };
+  const view = { tab: state.tab, statusFilter: state.statusFilter, typeFilter: state.typeFilter, search: state.search, sorts: state.sorts };
   const json = JSON.stringify(view);
   if (json === lastViewJson) return;
   lastViewJson = json;
