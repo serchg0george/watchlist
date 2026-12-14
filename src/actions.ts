@@ -12,8 +12,6 @@ import { afterRender, getTypes, getTypeLabel, render, selectedIds, state } from 
 import { showToast } from "./state/toast.js";
 import { newId } from "./util/id.js";
 
-let lastPickId: string | null = null;
-
 // Re-rendering keeps inputs in progress (React reuses the nodes), so the highlight can simply be cleared.
 let highlightTimer: ReturnType<typeof setTimeout> | undefined;
 
@@ -334,23 +332,4 @@ export function deleteCategory(key: string): void {
   if (applyAndSave({ kind: "deleteCategory", key })) {
     showToast(`Категория «${target.label}» удалена`);
   }
-}
-
-// Random pick from "planned", respecting the type filter; avoids repeating the previous pick.
-export function pickRandom(): void {
-  if (!state.data) return;
-  const pool = state.data.items.filter((it) => it.status === "planned" && (state.typeFilter === "all" || it.type === state.typeFilter));
-  if (pool.length === 0) { showToast("В списке «Все» пусто"); return; }
-  const candidates = pool.length > 1 ? pool.filter((it) => it.id !== lastPickId) : pool;
-  const pick = candidates[Math.floor(Math.random() * candidates.length)];
-  if (!pick) return;
-  lastPickId = pick.id;
-  // Make sure the picked row is visible.
-  state.tab = "list";
-  state.statusFilter = "all";
-  state.search = "";
-  highlightItem(pick.id);
-  render();
-  showToast(`Сегодня смотрим «${pick.title}»`);
-  revealItem(pick.id);
 }

@@ -1454,6 +1454,8 @@ dialog.title-details:focus { outline: none; }
     color-mix(in srgb, var(--hero) 82%, transparent) 58%, transparent 82%);
 }
 .hero-content { width: min(57%, 840px); }
+.hero-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 16px; }
+.hero-actions .random-btn { border-radius: 999px; padding: 8px 14px; gap: 8px; }
 .title-status, .title-ratings label { position: relative; display: inline-flex; gap: 9px; align-items: center; min-height: 42px; font-weight: 600; }
 .title-status { color: var(--accent); font-size: var(--control); }
 .title-hero select { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
@@ -1572,7 +1574,10 @@ dialog.title-details:focus { outline: none; }
   .hero-art { height: 64vw; object-position: center 25%; }
   .hero-poster { top: 14px; right: 50%; transform: translateX(50%); height: 50vw; max-width: none; }
   .title-hero::after { background: linear-gradient(transparent 14vw, var(--hero) 46vw); }
-  .title-hero:has(img) .title-status { background: var(--hero); padding-inline: 10px; border-radius: 8px; }
+  .hero-actions { column-gap: 8px; }
+  .hero-actions .random-btn { font-size: 14px; padding-inline: 10px; gap: 6px; }
+  .title-hero:not(:has(.hero-art, .hero-poster)) .hero-actions { padding-right: 50px; }
+  .title-hero:has(.hero-art, .hero-poster) .title-status { background: var(--hero); padding-inline: 10px; border-radius: 8px; }
   .title-ratings, .season-tabs { gap: 10px; }
   .title-ratings label + label { padding-left: 12px; }
   .episode-grid { gap: 6px; }

@@ -1,9 +1,9 @@
 import { useState } from "react";
-import { pickRandom } from "../../actions.js";
 import { CHIPS, SORTS, getTypes, render, selectedIds, state } from "../../state/store.js";
 import { openCategories } from "./dialogs.js";
 import { ItemRow } from "./ItemRow.js";
 import type { ListView } from "./listView.js";
+import { pickRandom } from "./titleRoute.js";
 
 // The add form's inner nodes are driven by tmdb.ts (it binds to these ids once and fills results/preview itself),
 // so they stay mounted and React never renders children into #tmdb-results / #tmdb-preview.
