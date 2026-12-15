@@ -499,7 +499,7 @@
       "id": "65d712b4-61aa-4f55-8d35-676192a094d2",
       "title": "Шерлок",
       "type": "series",
-      "status": "watching",
+      "status": "watched",
       "ratings": {
         "S": null,
         "L": null
@@ -517,7 +517,7 @@
       ],
       "note": "смотрю сам",
       "addedAt": "2026-11-29",
-      "watchedAt": null,
+      "watchedAt": "2026-12-16",
       "droppedAt": null,
       "updatedBy": "serchg0george",
       "tmdb": {
@@ -552,7 +552,7 @@
           }
         ]
       },
-      "statusAt": "2026-12-04T10:32:37.084Z",
+      "statusAt": "2026-12-15T22:18:05.780Z",
       "watchedSeasons": [
         1,
         2,
