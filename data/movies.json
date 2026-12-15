@@ -556,9 +556,14 @@
       "watchedSeasons": [
         1,
         2,
-        3,
-        4
-      ]
+        3
+      ],
+      "watchedEpisodes": {
+        "4": [
+          1,
+          2
+        ]
+      }
     },
     {
       "id": "f8ddc520-59bb-488f-9bd6-72c8cae3ff49",
