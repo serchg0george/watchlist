@@ -3,10 +3,38 @@ import { BUILD_ID, BUILD_TIME } from "../../build-info.js";
 import { LS_LOGIN, LS_PERSON, LS_TOKEN, personFor } from "../../config.js";
 import { apiHeaders, friendlyError, httpError } from "../../data/github.js";
 import { asRecord } from "../../domain/guards.js";
+import { appearance, buttons, chooseStyle, palettes } from "../../state/appearance.js";
 import { loadAll, restorePendingSaves, saves } from "../../state/saving.js";
 import { render, state } from "../../state/store.js";
 import { showToast } from "../../state/toast.js";
 import { closeSettings, openCategories, registerDialog } from "./dialogs.js";
+
+function AppearanceSettings() {
+  return (
+    <section className="appearance" aria-labelledby="appearance-title">
+      <h3 id="appearance-title">Оформление</h3>
+      <label className="palette-picker">
+        <span>Палитра</span>
+        <select value={appearance.palette} onChange={e => chooseStyle("palette", e.target.value)}>
+          {Object.entries(palettes).map(([id, name]) => <option key={id} value={id}>{name}</option>)}
+        </select>
+      </label>
+      <fieldset>
+        <legend>Кнопки</legend>
+        <div className="button-styles">
+          {Object.entries(buttons).map(([id, name]) => (
+            <label key={id}>
+              <input type="radio" name="button-style" value={id} checked={appearance.buttons === id}
+                onChange={() => chooseStyle("buttons", id)} />
+              <span data-buttons={id}>{name}</span>
+            </label>
+          ))}
+        </div>
+      </fieldset>
+      <p>Выбор сохраняется сразу в этом браузере. Солнце и луна в шапке переключают тему до следующей смены темы на устройстве.</p>
+    </section>
+  );
+}
 
 // The TMDB block (#tmdb-token-*) is wired by tmdb.ts, so it stays uncontrolled markup.
 export function SettingsDialog() {
@@ -64,7 +92,11 @@ export function SettingsDialog() {
     <dialog id="settings-dialog" ref={(node) => registerDialog("settings", node)}
       onClick={(e) => { if (e.target === e.currentTarget) closeSettings(); }}
       onClose={() => setError("")}>
-      <h2>Настройки</h2>
+      <div className="settings-heading">
+        <h2>Настройки</h2>
+        <button type="button" className="icon-btn" aria-label="Закрыть настройки" onClick={closeSettings}>×</button>
+      </div>
+      <AppearanceSettings />
       <p id="data-branch-status" className="settings-text" style={{ color: "var(--muted)" }}>{`Данные: ${state.dataBranch || "опубликованная версия GitHub Pages"}`}</p>
       <p className="settings-text" style={{ color: "var(--muted)" }}>Версия: {BUILD_ID} · {new Date(BUILD_TIME).toLocaleString("ru-RU")}</p>
       <p className="settings-text">Чтобы редактировать список, создайте токен GitHub: Settings → Developer settings → Personal access tokens.</p>
@@ -95,9 +127,9 @@ export function SettingsDialog() {
       </section>
       <div id="settings-error" className="settings-error" role="alert">{error}</div>
       <div className="dialog-actions">
-        <button type="button" id="cancel-settings-btn" className="btn" onClick={closeSettings}>Отмена</button>
+        <button type="button" id="cancel-settings-btn" className="btn" onClick={closeSettings}>Закрыть</button>
         <button type="button" id="logout-btn" className="btn btn-danger" onClick={logout}>Выйти</button>
-        <button type="button" id="save-token-btn" className="btn btn-primary" onClick={() => { void saveToken(); }}>Сохранить</button>
+        <button type="button" id="save-token-btn" className="btn btn-primary" onClick={() => { void saveToken(); }}>Сохранить токен</button>
       </div>
     </dialog>
   );

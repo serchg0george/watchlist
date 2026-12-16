@@ -9,6 +9,7 @@ import { addItem } from "./actions.js";
 import { REFRESH_AFTER_MS, STATUSES } from "./config.js";
 import { defaultSort } from "./domain/order.js";
 import { asRecord } from "./domain/guards.js";
+import { initAppearance } from "./state/appearance.js";
 import { loadAll, markCatalogSave, msSinceLoad, restorePendingSaves, saves } from "./state/saving.js";
 import { CHIPS, SORTS, afterRender, getTypes, isListTab, readLocal, render, state, writeLocal } from "./state/store.js";
 import { WatchlistTMDB } from "./tmdb.js";
@@ -73,6 +74,7 @@ function init(): void {
   }
 
   restoreView();
+  initAppearance();
   const rootNode = document.getElementById("root");
   if (!rootNode) throw new Error("Missing element: #root");
   // Mount synchronously: tmdb.ts binds to the add form and settings nodes by id.
