@@ -44,11 +44,15 @@ let lastLoadAt = 0; // Date.now() of the last successful load or save
 
 export function msSinceLoad(): number { return Date.now() - lastLoadAt; }
 
+// A completed save or a newer load invalidates even a refresh that outlived the queue.
+let loadVersion = 0;
+
 export async function loadAll(options: { silent?: boolean } = {}): Promise<void> {
   if (saves.hasUnsaved()) return;
   const silent = options.silent === true;
   // A quiet refresh must not start while the initial load is in flight.
   if (silent && state.loading) return;
+  const version = ++loadVersion;
   // Silent: no "Загрузка…" flash, no error clearing before the request.
   if (!silent) {
     state.loading = true;
@@ -58,7 +62,7 @@ export async function loadAll(options: { silent?: boolean } = {}): Promise<void>
   try {
     const loaded = await repo.load(state.token);
     // An edit may have been queued while the request was in flight: keep local data, the queue will bring fresh copies.
-    if (silent && saves.hasUnsaved()) return;
+    if (version !== loadVersion || saves.hasUnsaved()) return;
     state.dataBranch = loaded.branch;
     state.data = loaded.data;
     writeLocal(LS_DATA_CACHE, makeCache(loaded.data, loaded.branch, new Date()));
@@ -67,6 +71,7 @@ export async function loadAll(options: { silent?: boolean } = {}): Promise<void>
     state.error = null;
     lastLoadAt = Date.now();
   } catch (e) {
+    if (version !== loadVersion || saves.hasUnsaved()) return;
     console.error("load failed", e);
     if (!silent) {
       const fb = chooseFallback(readLocal(LS_DATA_CACHE));
@@ -88,7 +93,7 @@ export async function loadAll(options: { silent?: boolean } = {}): Promise<void>
       }
     }
   } finally {
-    if (!silent) state.loading = false;
+    if (!silent && version === loadVersion) state.loading = false;
     render();
   }
 }
@@ -125,6 +130,8 @@ export const saves = new SaveQueue<Op>({
   persist: (entries) => writeLocal(pendingKey(state.login), entries.length ? entries.map(({ op, message, login }) => ({ op, message, login })) : null),
   currentLogin: () => state.login,
   onSaved(data) {
+    loadVersion++;
+    state.loading = false;
     state.data = data;
     writeLocal(LS_DATA_CACHE, makeCache(data, state.dataBranch, new Date()));
     state.offline = false;
