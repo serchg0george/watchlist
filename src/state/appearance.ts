@@ -8,7 +8,12 @@ export const palettes = {
   plum: "Слива и лаванда",
   blue: "Синий и циан",
   cherry: "Вишня и роза",
-  clay: "Терракота и песок"
+  clay: "Терракота и песок",
+  cobalt: "Кобальт",
+  lagoon: "Лагуна",
+  coffee: "Мёд и кофе",
+  lime: "Лайм и уголь",
+  coral: "Коралл и индиго"
 };
 export const buttons = {
   auto: "Авто", graphite: "Графит", sage: "Шалфей", clay: "Терракота",
