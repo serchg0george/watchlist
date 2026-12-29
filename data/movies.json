@@ -1104,7 +1104,7 @@
       "id": "84c27643-d09c-425f-a4fd-59801ffe80ca",
       "title": "Ход королевы",
       "type": "series",
-      "status": "planned",
+      "status": "watching",
       "ratings": {
         "S": null,
         "L": null
@@ -1139,7 +1139,8 @@
             "year": 2020
           }
         ]
-      }
+      },
+      "statusAt": "2026-12-29T21:13:16.671Z"
     },
     {
       "id": "53cb1876-9d9c-4806-b6a8-3bcbd4340533",
