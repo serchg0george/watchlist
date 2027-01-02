@@ -34,6 +34,61 @@
   ],
   "items": [
     {
+      "id": "c9c36a39-80a4-4282-9265-34ff355ffa54",
+      "title": "Тьма",
+      "type": "series",
+      "status": "planned",
+      "ratings": {
+        "S": null,
+        "L": null
+      },
+      "comments": {
+        "S": "",
+        "L": ""
+      },
+      "replies": [],
+      "reactions": {},
+      "genres": [
+        "криминал",
+        "драма",
+        "НФ и Фэнтези",
+        "детектив"
+      ],
+      "note": "",
+      "addedAt": "2027-01-02",
+      "watchedAt": null,
+      "droppedAt": null,
+      "updatedBy": "serchg0george",
+      "tmdb": {
+        "id": 70523,
+        "mediaType": "tv",
+        "originalTitle": "Dark",
+        "year": 2017,
+        "overview": "История четырёх семей, живущих спокойной и размеренной жизнью в маленьком немецком городке. Видимая идиллия рушится, когда бесследно исчезают двое детей и воскресают тёмные тайны прошлого.",
+        "posterPath": "/ikhUNN25WVfMN2uvoJLLKYXp8jE.jpg",
+        "backdropPath": "/3jDXL4Xvj3AzDOF6UH1xeyHW8MH.jpg",
+        "runtime": null,
+        "imdbId": "tt5753856",
+        "seasons": [
+          {
+            "number": 1,
+            "episodes": 10,
+            "year": 2017
+          },
+          {
+            "number": 2,
+            "episodes": 8,
+            "year": 2019
+          },
+          {
+            "number": 3,
+            "episodes": 8,
+            "year": 2020
+          }
+        ]
+      }
+    },
+    {
       "id": "fe458d89-e21f-4b3b-a08b-37d03adc5547",
       "title": "Гарри Поттер",
       "type": "series",
