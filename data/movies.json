@@ -37,7 +37,7 @@
       "id": "fe458d89-e21f-4b3b-a08b-37d03adc5547",
       "title": "Гарри Поттер",
       "type": "series",
-      "status": "planned",
+      "status": "watching",
       "ratings": {
         "S": null,
         "L": null
@@ -74,7 +74,8 @@
             "year": 2026
           }
         ]
-      }
+      },
+      "statusAt": "2027-01-02T14:07:56.076Z"
     },
     {
       "id": "ffa156e6-a1ed-458a-a3de-2b5c22a72a08",
